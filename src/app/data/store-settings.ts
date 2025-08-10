@@ -6,7 +6,7 @@ export type StoreSettings = {
   hours: string;
   address: string;
   license: string;
-  social: { instagram?: string; facebook?: string; x?: string };
+  social: { instagram?: string; facebook?: string; x?: string; linkedin?: string };
 };
 
 export const STORE_SETTINGS: StoreSettings = {
