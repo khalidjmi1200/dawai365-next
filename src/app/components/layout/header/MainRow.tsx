@@ -2,19 +2,18 @@
 "use client";
 
 import Link from "next/link";
-import { User, Heart } from "lucide-react";
+import { Heart } from "lucide-react";
 import { useStoreSettings } from "../../../hooks/use-store-settings";
 import SearchBar from "./SearchBar";
 import CartButton from "./CartButton";
 import WhatsAppButton from "./WhatsAppButton";
 import QuickContacts from "./QuickContacts";
 import Logo from "../Logo";
+import AccountMenu from "./AccountMenu";
 import CartSheet from "../cart/CartSheet";
-import { useAuthModal } from "../../../contexts/auth-modal";
 
 export default function MainRow() {
   const { data } = useStoreSettings();
-  const { openLogin } = useAuthModal(); // provided by AuthModalProvider
 
   return (
     <div className="bg-white">
@@ -52,18 +51,16 @@ export default function MainRow() {
               <WhatsAppButton />
             </span>
 
-            <Link href="/wishlist" className="hidden md:inline text-gray-700 hover:text-black" aria-label="Wishlist">
+            <Link
+              href="/wishlist"
+              className="hidden md:inline text-gray-700 hover:text-black"
+              aria-label="Wishlist"
+            >
               <Heart className="h-5 w-5" />
             </Link>
 
-            <button
-              onClick={openLogin}
-              className="hidden md:inline-flex items-center gap-1 text-sm text-gray-700 hover:text-black"
-              aria-label="Login or register"
-            >
-              <User className="h-5 w-5" />
-              <span>Login / Register</span>
-            </button>
+            {/* Account (handles both guest & logged-in states internally) */}
+            <AccountMenu />
 
             <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-gray-200 px-2.5 h-8 text-sm text-gray-700">
               <span role="img" aria-label="India" className="text-base">🇮🇳</span>

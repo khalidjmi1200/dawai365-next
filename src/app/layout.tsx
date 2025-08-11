@@ -6,7 +6,7 @@ import Footer from "./components/layout/footer";
 import { fetchStoreJSON } from "./lib/medusa-server";
 import { CategoriesProvider, type Cat } from "./contexts/categories-context";
 
-// ⬇️ auth modal context + the modal itself
+import { AuthProvider } from "./contexts/auth-context";     // ⬅️ add
 import { AuthModalProvider } from "./contexts/auth-modal";
 import AuthModal from "./components/auth/AuthModal";
 
@@ -24,19 +24,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className="min-h-screen bg-gray-50 text-gray-900">
-        {/* Client boundary is fine inside a server layout */}
-        <AuthModalProvider>
-          <CategoriesProvider initialData={product_categories}>
-            {/* Keep modal mounted once so Header/MainRow can open it */}
-            <AuthModal />
-
-            <div className="flex min-h-screen flex-col">
-              <Header />
-              <main className="flex-1">{children}</main>
-              <Footer />
-            </div>
-          </CategoriesProvider>
-        </AuthModalProvider>
+        <AuthProvider> {/* ⬅️ wrap everything */}
+          <AuthModalProvider>
+            <CategoriesProvider initialData={product_categories}>
+              <AuthModal />
+              <div className="flex min-h-screen flex-col">
+                <Header />
+                <main className="flex-1">{children}</main>
+                <Footer />
+              </div>
+            </CategoriesProvider>
+          </AuthModalProvider>
+        </AuthProvider>
       </body>
     </html>
   );
