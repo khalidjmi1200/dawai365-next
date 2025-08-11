@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useStoreSettings } from "../../hooks/use-store-settings";
 import PaymentBadges from "./shared/PaymentBadges";
+import Logo from "../../components/layout/Logo";
 
 import { useCategories } from "../../contexts/categories-context";
 import {
@@ -94,7 +95,7 @@ export default function Footer() {
                 <div className="bg-white text-gray-800 shadow-lg rounded-2xl px-4 sm:px-6 py-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between -translate-y-5">
                     <div className="flex items-center gap-4">
                         <span className="text-2xl text-blue-700">
-                            <BrandName name={data?.storeName ?? "Dawai365"} />
+                            <Logo size="md" />
                         </span>
                         {/* app badges – use static sizes and don't override with CSS */}
                         <div className="flex items-center gap-2">
@@ -145,7 +146,7 @@ export default function Footer() {
                     {/* store info */}
                     <div>
                         <div className="text-xl mb-2">
-                            <BrandName name={data?.storeName ?? "Dawai365"} />
+                            <Logo size="md" onDark />
                         </div>
                         <p className="text-blue-300/90 text-sm mb-4">
                             Your trusted partner in healthcare. Premium medical devices and medicines delivered to your door.

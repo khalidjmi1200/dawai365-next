@@ -1,6 +1,6 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import Header from "./components/layout/header";
+import Header from "./components/layout/header/index";
 import Footer from "./components/layout/footer";
 import { fetchStoreJSON } from "./lib/medusa-server";
 import { CategoriesProvider, type Cat } from "./../app/contexts/categories-context";
