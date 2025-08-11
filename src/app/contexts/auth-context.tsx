@@ -29,9 +29,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function refresh() {
     try {
       setStatus((s) => (s === "idle" ? "loading" : s));
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const res = await fetch("/api/auth/me", {
+        cache: "no-store",
+        credentials: "include",
+      });
       if (!res.ok) throw new Error("not authed");
-      const { customer } = await res.json();
+      const { customer } = (await res.json()) as { customer: Customer };
       setUser(customer);
       setStatus("authenticated");
     } catch {
@@ -46,11 +49,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, password }),
+      credentials: "include",
     });
     if (!res.ok) {
       const j = await res.json().catch(() => ({}));
       setStatus("unauthenticated");
-      throw new Error(j?.message || "Login failed");
+      throw new Error((j as any)?.message || "Login failed");
     }
     await refresh();
     window.dispatchEvent(new Event("auth:changed"));
@@ -58,7 +62,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function logout() {
     setStatus("loading");
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    });
     setUser(null);
     setStatus("unauthenticated");
     window.dispatchEvent(new Event("auth:changed"));
@@ -68,7 +75,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refresh(); // hydrate on mount
   }, []);
 
-  const value = useMemo(() => ({ user, status, login, logout, refresh }), [user, status]);
+  const value = useMemo(
+    () => ({ user, status, login, logout, refresh }),
+    [user, status]
+  );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
