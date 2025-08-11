@@ -42,6 +42,7 @@ export default function Home() {
         {/* <AppCta /> */}
         <BlogTeasers />
         <NewsletterCta />
+
       </section>
     </main>
   );

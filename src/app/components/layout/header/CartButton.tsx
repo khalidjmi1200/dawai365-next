@@ -1,8 +1,16 @@
+// src/app/components/layout/header/CartButton.tsx
 "use client";
+import type { ButtonHTMLAttributes } from "react";
 
-export default function CartButton({ count }: { count: number }) {
+type Props = { count: number } & ButtonHTMLAttributes<HTMLButtonElement>;
+
+export default function CartButton({ count, className = "", ...btnProps }: Props) {
   return (
-    <button className="relative rounded-xl border bg-white p-2 hover:bg-gray-50" aria-label="Cart">
+    <button
+      {...btnProps}
+      className={`relative rounded-xl border bg-white p-2 hover:bg-gray-50 ${className}`}
+      aria-label="Cart"
+    >
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" className="text-gray-900">
         <path d="M6 6h15l-1.5 9h-12L6 6Z" stroke="currentColor" strokeWidth="1.5" />
         <circle cx="9" cy="20" r="1.5" fill="currentColor" />

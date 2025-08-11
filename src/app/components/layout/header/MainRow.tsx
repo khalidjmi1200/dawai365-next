@@ -9,15 +9,16 @@ import CartButton from "./CartButton";
 import WhatsAppButton from "./WhatsAppButton";
 import QuickContacts from "./QuickContacts";
 import Logo from "../Logo";
+import CartSheet from "../cart/CartSheet";
+import { useAuthModal } from "../../../contexts/auth-modal";
 
 export default function MainRow() {
   const { data } = useStoreSettings();
+  const { openLogin } = useAuthModal(); // provided by AuthModalProvider
 
   return (
     <div className="bg-white">
       <div className="container mx-auto px-4 sm:px-6">
-        {/* Mobile: (logo | actions), search below
-            Desktop: [logo | contacts (shrink) | 1fr search | actions] */}
         <div
           className="
             grid items-center gap-2 md:gap-3 py-2
@@ -25,44 +26,55 @@ export default function MainRow() {
             md:grid-cols-[auto,max-content,1fr,auto]
           "
         >
-          {/* 1) Logo */}
+          {/* Logo */}
           <div className="order-1 md:order-1 md:col-start-1 flex items-center">
             <Logo size="md" onDark={false} />
           </div>
 
-          {/* 2) Contacts (keep compact; only show >= lg) */}
+          {/* Contacts (≥ lg) */}
           <div className="hidden lg:flex items-center md:order-2 md:col-start-2">
-            {/* QuickContacts already hides labels until xl; stays nice & narrow */}
             <QuickContacts />
           </div>
 
-          {/* 3) BIG search (fills the middle) */}
+          {/* Search */}
           <div className="order-3 md:order-3 col-span-2 md:col-span-1 md:col-start-3 min-w-0 md:min-w-[640px]">
-            {/* Mobile: full width */}
             <div className="md:hidden mb-2">
               <SearchBar size="lg" />
             </div>
-            {/* Desktop: full lane, larger */}
             <div className="hidden md:block">
               <SearchBar size="lg" />
             </div>
           </div>
 
-          {/* 4) Actions (far right) */}
+          {/* Actions */}
           <div className="order-2 md:order-4 md:col-start-4 justify-self-end flex items-center gap-3 md:gap-4 whitespace-nowrap">
-            <span className="md:hidden"><WhatsAppButton /></span>
+            <span className="md:hidden">
+              <WhatsAppButton />
+            </span>
+
             <Link href="/wishlist" className="hidden md:inline text-gray-700 hover:text-black" aria-label="Wishlist">
               <Heart className="h-5 w-5" />
             </Link>
-            <Link href="/auth/login" className="hidden md:inline-flex items-center gap-1 text-sm text-gray-700 hover:text-black">
+
+            <button
+              onClick={openLogin}
+              className="hidden md:inline-flex items-center gap-1 text-sm text-gray-700 hover:text-black"
+              aria-label="Login or register"
+            >
               <User className="h-5 w-5" />
               <span>Login / Register</span>
-            </Link>
+            </button>
+
             <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-gray-200 px-2.5 h-8 text-sm text-gray-700">
               <span role="img" aria-label="India" className="text-base">🇮🇳</span>
               India
             </div>
-            <CartButton count={0} />
+
+            <CartSheet
+              trigger={({ onClick, count }) => (
+                <CartButton count={count} onClick={onClick} />
+              )}
+            />
           </div>
         </div>
       </div>
