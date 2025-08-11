@@ -1,8 +1,6 @@
-export default function ChangePasswordPage() {
-  return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-semibold">Change password</h1>
-      <p className="text-sm text-slate-600">Placeholder: current / new / confirm.</p>
-    </div>
-  );
+// src/app/account/change-password/page.tsx
+import ChangePasswordClient from "./ChangePasswordClient";
+
+export default function Page() {
+  return <ChangePasswordClient />;
 }
