@@ -211,7 +211,7 @@ export default function Footer() {
 
 
                 {/* newsletter */}
-                <div className="rounded-2xl border border-blue-900/60 p-4 md:p-6">
+                {/* <div className="rounded-2xl border border-blue-900/60 p-4 md:p-6">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                         <div>
                             <h4 className="text-white font-semibold">Stay in the loop</h4>
@@ -238,7 +238,7 @@ export default function Footer() {
                             </button>
                         </form>
                     </div>
-                </div>
+                </div> */}
 
                 {/* legal bar */}
                 <div className="border-t border-blue-900/60 mt-6 py-4 text-xs text-blue-300/80 flex flex-col md:flex-row items-center justify-between gap-2">
