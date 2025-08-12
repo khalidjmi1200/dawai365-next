@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useAuthModal } from "./../../../app/contexts/auth-modal";
 import LoginForm from "../forms/LoginForm";
-import RegisterForm from "./RegisterForm";
+import RegisterForm from "../forms/RegisterForm";
 
 export default function AuthModal() {
   const { open, tab, close } = useAuthModal();
