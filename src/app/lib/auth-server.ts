@@ -1,14 +1,22 @@
+// src/app/lib/auth-server.ts
 import { cookies } from "next/headers";
-import { AUTH_COOKIE_NAME, MEDUSA_AUTH_URL, MEDUSA_STORE_URL, MEDUSA_PUBLISHABLE_KEY } from "./env";
+import {
+  AUTH_COOKIE_NAME,
+  MEDUSA_AUTH_URL,
+  MEDUSA_STORE_URL,
+  MEDUSA_PUBLISHABLE_KEY,
+} from "./env";
 
+// Normalize token from different Medusa responses
 function extractToken(data: any): string | null {
   if (!data) return null;
   return data.access_token || data.token || (typeof data === "string" ? data : null);
 }
 
+/** Next 15: cookies() is async */
 export async function getTokenFromCookies(): Promise<string | null> {
   const jar = await cookies();
-  return jar.get(AUTH_COOKIE_NAME)?.value ?? null;
+  return jar.get(AUTH_COOKIE_NAME)?.value || null;
 }
 
 export async function setTokenCookie(token: string) {
@@ -61,8 +69,9 @@ export async function fetchMe(token: string) {
   return data?.customer ?? null;
 }
 
+// For server components (optional)
 export async function getServerUser() {
   const token = await getTokenFromCookies();
   if (!token) return null;
-  return fetchMe(token);
+  return await fetchMe(token);
 }

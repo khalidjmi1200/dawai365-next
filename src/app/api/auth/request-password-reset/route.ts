@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { MEDUSA_AUTH_URL } from "../../../lib/env";
+import { getServerUser } from "../../../lib/auth-server";
 
 export async function POST(req: Request) {
   try {
-    const { email } = await req.json().catch(() => ({ email: "" }));
+    const body = await req.json().catch(() => ({} as any));
+    // If user is logged in, default to their email; otherwise require body.email
+    const me = await getServerUser();
+    const email = body.email || me?.email;
     if (!email) return NextResponse.json({ message: "Email is required" }, { status: 400 });
 
     const res = await fetch(`${MEDUSA_AUTH_URL}/customer/emailpass/reset-password`, {
@@ -12,18 +16,17 @@ export async function POST(req: Request) {
       body: JSON.stringify({ email }),
     });
 
-    const text = await res.text().catch(() => "");
-    // Some providers return { token } in dev; surface it to help testing
-    let token: string | undefined;
-    try {
-      const j = JSON.parse(text);
-      token = j?.token || j?.access_token;
-    } catch {}
-    if (!res.ok) return NextResponse.json({ message: text || "Reset request failed" }, { status: 400 });
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      return NextResponse.json({ message: t || "Failed to start reset" }, { status: 400 });
+    }
 
-    return NextResponse.json({ ok: true, token }); // token may be undefined in prod (email sent)
+    // Most providers send the link via email. Some return a token in the body (rare).
+    let maybe = {} as any;
+    try { maybe = await res.json(); } catch {}
+    // if provider returns a token, expose it (dev convenience)
+    return NextResponse.json({ ok: true, token: maybe.token || null });
   } catch (e) {
-    console.error("request-password-reset error:", e);
     return NextResponse.json({ message: "Internal error" }, { status: 500 });
   }
 }
