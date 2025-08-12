@@ -277,6 +277,7 @@ function QuickTiles() {
   );
 }
 
+
 function SecurityCard() {
   return (
     <section className="rounded-2xl border bg-white p-4">
@@ -285,16 +286,14 @@ function SecurityCard() {
           <div className="font-semibold">Security</div>
           <div className="text-slate-600">Password last changed: —</div>
         </div>
-        <Link
-          href="/account/change-password"
-          className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50"
-        >
-          Change password
+        <Link href="/reset-password" className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50">
+          Reset password
         </Link>
       </div>
     </section>
   );
 }
+
 
 /* ——— small UI helpers ——— */
 

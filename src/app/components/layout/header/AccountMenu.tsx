@@ -64,7 +64,6 @@ export default function AccountMenu() {
                         <MenuItem href="/account/prescriptions" label="Prescriptions" />
                         <MenuItem href="/account/addresses" label="Addresses" />
                         <MenuItem href="/account/orders" label="Orders" />
-                        <MenuItem href="/account/change-password" label="Change password" />
                     </nav>
                     <button role="menuitem" onClick={handleLogout} className="flex w-full items-center gap-3 px-4 py-2 text-left text-red-600 hover:bg-red-50">
                         <LogOut className="h-4 w-4" />

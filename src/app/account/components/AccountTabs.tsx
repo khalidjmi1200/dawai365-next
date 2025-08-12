@@ -8,7 +8,6 @@ const TABS = [
   { href: "/account/addresses", label: "Addresses" },
   { href: "/account/orders", label: "Orders" },
   { href: "/account/prescriptions", label: "Prescriptions" },
-  { href: "/account/change-password", label: "Security" },
 ];
 
 export default function AccountTabs() {
