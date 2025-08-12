@@ -19,13 +19,22 @@ export default function MobileCategoryDropdown({
     }, [open, activeId, parents]);
 
     // outside-click to close
+    // useEffect(() => {
+    //     if (!open) return;
+    //     const onDocClick = (e: MouseEvent) => {
+    //         const t = e.target as Node;
+    //         if (panelRef.current && !panelRef.current.contains(t)) onClose();
+    //     };
+    //     document.addEventListener("mousedown", onDocClick);
+    //     return () => document.removeEventListener("mousedown", onDocClick);
+    // }, [open, onClose]);
+
     useEffect(() => {
         if (!open) return;
         const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [open, onClose]);
-
     if (!open) return null;
 
     return (
