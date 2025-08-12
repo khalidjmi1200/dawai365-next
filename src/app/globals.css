@@ -19,3 +19,5 @@ body {
 /* hide horizontal scrollbar in subcat rail, keep scrolling with arrows or trackpad */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+/* globals.css */
+html, body { overflow-x: hidden; }

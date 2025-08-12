@@ -1,4 +1,3 @@
-// src/app/components/layout/header/MainRow.tsx
 "use client";
 
 import Link from "next/link";
@@ -16,62 +15,55 @@ export default function MainRow() {
   const { data } = useStoreSettings();
 
   return (
-    <div className="bg-white">
+    <div className="bg-white overflow-x-clip">
       <div className="container mx-auto px-4 sm:px-6">
-        <div
-          className="
-            grid items-center gap-2 md:gap-3 py-2
-            grid-cols-[1fr,auto]
-            md:grid-cols-[auto,max-content,1fr,auto]
-          "
-        >
-          {/* Logo */}
-          <div className="order-1 md:order-1 md:col-start-1 flex items-center">
+        <div className="flex flex-wrap items-center gap-2 md:gap-3 py-2">
+          {/* Left: logo + (lg) contacts */}
+          <div className="flex items-center min-w-0 gap-2">
             <Logo size="md" onDark={false} />
+            <span className="hidden lg:inline-flex min-w-0">
+              <QuickContacts />
+            </span>
           </div>
 
-          {/* Contacts (≥ lg) */}
-          <div className="hidden lg:flex items-center md:order-2 md:col-start-2">
-            <QuickContacts />
-          </div>
-
-          {/* Search */}
-          <div className="order-3 md:order-3 col-span-2 md:col-span-1 md:col-start-3 min-w-0 md:min-w-[640px]">
-            <div className="md:hidden mb-2">
-              <SearchBar size="lg" />
-            </div>
-            <div className="hidden md:block">
-              <SearchBar size="lg" />
-            </div>
+          {/* Desktop/tablet search */}
+          <div className="hidden md:block flex-1 min-w-0">
+            <SearchBar size="lg" />
           </div>
 
           {/* Actions */}
-          <div className="order-2 md:order-4 md:col-start-4 justify-self-end flex items-center gap-3 md:gap-4 whitespace-nowrap">
-            <span className="md:hidden">
-              <WhatsAppButton />
+          <div className="ml-auto flex items-center gap-3 md:gap-4 flex-wrap md:flex-nowrap">
+            {/* ✅ Always visible. Compact on xs/sm via internal styles */}
+            <span className="shrink-0">
+              <WhatsAppButton compact />
             </span>
 
             <Link
               href="/wishlist"
-              className="hidden md:inline text-gray-700 hover:text-black"
+              className="hidden md:inline text-gray-700 hover:text-black shrink-0"
               aria-label="Wishlist"
             >
               <Heart className="h-5 w-5" />
             </Link>
 
-            {/* Account (handles both guest & logged-in states internally) */}
-            <AccountMenu />
+            <span className="shrink-0">
+              <AccountMenu />
+            </span>
 
-            <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-gray-200 px-2.5 h-8 text-sm text-gray-700">
+            {/* Country chip – show from sm up */}
+            <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-gray-200 px-2.5 h-8 text-sm text-gray-700 shrink-0">
               <span role="img" aria-label="India" className="text-base">🇮🇳</span>
               India
             </div>
 
-            <CartSheet
-              trigger={({ onClick, count }) => (
-                <CartButton count={count} onClick={onClick} />
-              )}
-            />
+            <span className="shrink-0">
+              <CartSheet trigger={({ onClick, count }) => <CartButton count={count} onClick={onClick} />} />
+            </span>
+          </div>
+
+          {/* Mobile search row */}
+          <div className="w-full md:hidden">
+            <SearchBar size="md" />
           </div>
         </div>
       </div>
