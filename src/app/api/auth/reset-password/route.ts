@@ -1,6 +1,6 @@
 // src/app/api/auth/reset-password/route.ts
 import { NextResponse } from "next/server"
-import { MEDUSA_AUTH_URL } from "../../../lib/env"
+import { MEDUSA_AUTH_URL, MEDUSA_STORE_URL, MEDUSA_PUBLISHABLE_KEY } from "../../../lib/env"
 import { setTokenCookie, loginEmailPass } from "../../../lib/auth-server"
 
 export async function POST(req: Request) {
@@ -14,11 +14,12 @@ export async function POST(req: Request) {
       console.log("[reset-password] token(len)=", String(token).length, "email=", email)
     }
 
+    // 1) Update password in Medusa using the reset token
     const res = await fetch(`${MEDUSA_AUTH_URL}/customer/emailpass/update`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${token}`, // <-- must be the reset token
+        authorization: `Bearer ${token}`, // reset token
       },
       body: JSON.stringify({ email, password }),
     })
@@ -31,11 +32,35 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: t || "Reset failed" }, { status: 400 })
     }
 
+    // 2) Optionally log user in after reset
     if (email) {
       try {
         const newTok = await loginEmailPass(email, password)
         setTokenCookie(newTok)
-      } catch { /* ignore */ }
+      } catch {
+        // ignore; reset succeeded
+      }
+    }
+
+    // 3) Notify Medusa (store route) -> emits notify.password_changed -> subscriber sends alert email
+    if (!MEDUSA_PUBLISHABLE_KEY && process.env.NODE_ENV !== "production") {
+      console.warn("[reset-password] Missing MEDUSA_PUBLISHABLE_API_KEY; skipping notify")
+    }
+    if (email && MEDUSA_PUBLISHABLE_KEY) {
+      try {
+        await fetch(`${MEDUSA_STORE_URL}/notify/password-changed`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY, // ✅ required for /store/*
+          },
+          body: JSON.stringify({ email }),
+        })
+      } catch {
+        if (process.env.NODE_ENV !== "production") {
+          console.log("[reset-password] notify.password_changed failed (ignored)")
+        }
+      }
     }
 
     return NextResponse.json({ ok: true })

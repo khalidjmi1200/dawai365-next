@@ -29,12 +29,13 @@ export default function ResetPasswordPage() {
   const [sending, setSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [tokenInvalid, setTokenInvalid] = useState(false);
 
   const isAuthed = !!me?.email;
   const effectiveEmail = email || me?.email || "";
-  const hasToken = !!token; // controls which section we show
+  const hasToken = !!token;
 
-  // fetch logged-in user (so we can hide the email box if we know it)
+  // hydrate current user (to mask/show email)
   useEffect(() => {
     (async () => {
       try {
@@ -49,13 +50,12 @@ export default function ResetPasswordPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // once we read token from URL, remove it from the bar for privacy
+  // strip token from URL bar for privacy, keep it in state
   useEffect(() => {
     if (!urlToken) return;
     const qs = new URLSearchParams();
     if (urlEmail) qs.set("email", urlEmail);
     router.replace(`/reset-password${qs.toString() ? `?${qs}` : ""}`);
-    // token stays in state
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlToken]);
 
@@ -77,7 +77,7 @@ export default function ResetPasswordPage() {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.message || "Failed to request reset email");
-      if (j?.token) setToken(j.token); // dev-only: some backends return token
+      if (j?.token) setToken(j.token); // some dev setups return token
       setMessage({ type: "success", text: "If the email exists, we sent a reset link." });
     } catch (err: any) {
       setMessage({ type: "error", text: err?.message || "Failed to request reset email" });
@@ -89,6 +89,7 @@ export default function ResetPasswordPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
+    setTokenInvalid(false);
     setSubmitting(true);
     try {
       const r = await fetch("/api/auth/reset-password", {
@@ -97,7 +98,14 @@ export default function ResetPasswordPage() {
         body: JSON.stringify({ token, password, email: effectiveEmail || undefined }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j?.message || "Reset failed");
+      if (!r.ok) {
+        const msg = (j?.message || "").toLowerCase();
+        if (r.status === 401 || msg.includes("invalid token") || msg.includes("expired")) {
+          setTokenInvalid(true);
+          throw new Error("This reset link has expired or is invalid.");
+        }
+        throw new Error(j?.message || "Reset failed");
+      }
       setMessage({ type: "success", text: "Password updated. Redirecting…" });
       setTimeout(() => router.replace("/"), 800);
     } catch (err: any) {
@@ -209,6 +217,20 @@ export default function ResetPasswordPage() {
               ].join(" ")}
             >
               {message.text}
+            </div>
+          )}
+
+          {/* 👇 This is the new block you asked about */}
+          {message?.type === "error" && tokenInvalid && (
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={onRequestEmail}
+                className="text-xs underline text-slate-700 hover:text-slate-900"
+                disabled={sending || !effectiveEmail}
+              >
+                Send a fresh reset link to {maskEmail(effectiveEmail)}
+              </button>
             </div>
           )}
         </form>
