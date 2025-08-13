@@ -1,6 +1,9 @@
+// src/app/account/profile/ProfileClient.tsx
 "use client";
 
 import { useAuth } from "../../contexts/auth-context";
+import { useAuthModal } from "../../contexts/auth-modal";
+import { usePathname } from "next/navigation";
 import {
   MailCheck,
   Phone,
@@ -11,11 +14,11 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
-import { useAuthModal } from "../../contexts/auth-modal";
 
 export default function ProfileClient() {
-  const { user, status } = useAuth();
+  const { user, status, setReturnTo } = useAuth();
   const { openLogin } = useAuthModal();
+  const pathname = usePathname();
   const loading = status === "idle" || status === "loading";
 
   if (status === "unauthenticated") {
@@ -24,7 +27,10 @@ export default function ProfileClient() {
         <p className="text-sm">Please sign in to view your profile.</p>
         <button
           className="rounded-md border px-3 py-1.5 text-sm"
-          onClick={openLogin}
+          onClick={() => {
+            setReturnTo(pathname || "/account"); // 👈 remember where to return
+            openLogin();
+          }}
         >
           Sign in
         </button>
@@ -109,7 +115,6 @@ function DetailsAndPrefs({ user }: { user: any }) {
     first_name: user?.first_name ?? "",
     last_name: user?.last_name ?? "",
     phone: user?.phone ?? "",
-    // If you store these in metadata server-side, prefill them here:
     whatsapp: user?.metadata?.whatsapp_opt_in ?? true,
     promos: user?.metadata?.email_opt_in ?? false,
   });
@@ -123,7 +128,6 @@ function DetailsAndPrefs({ user }: { user: any }) {
     setError("");
     setSaving(true);
     try {
-      // Simple IN phone sanity check (optional)
       const normalized = (form.phone || "").replace(/\D/g, "");
       if (normalized && !/^[6-9]\d{9}$/.test(normalized)) {
         throw new Error("Enter a valid 10-digit Indian mobile number.");
@@ -149,7 +153,7 @@ function DetailsAndPrefs({ user }: { user: any }) {
         throw new Error(j?.message || "Save failed");
       }
 
-      await refresh(); // keep header/account state in sync
+      await refresh();
       setEditing(false);
     } catch (e: any) {
       setError(e?.message || "Save failed");
@@ -277,7 +281,6 @@ function QuickTiles() {
   );
 }
 
-
 function SecurityCard() {
   return (
     <section className="rounded-2xl border bg-white p-4">
@@ -293,7 +296,6 @@ function SecurityCard() {
     </section>
   );
 }
-
 
 /* ——— small UI helpers ——— */
 

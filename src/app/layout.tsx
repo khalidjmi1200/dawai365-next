@@ -6,9 +6,10 @@ import Footer from "./components/layout/footer";
 import { fetchStoreJSON } from "./lib/medusa-server";
 import { CategoriesProvider, type Cat } from "./contexts/categories-context";
 
-import { AuthProvider } from "./contexts/auth-context";     // ⬅️ add
+import { AuthProvider } from "./contexts/auth-context";
 import { AuthModalProvider } from "./contexts/auth-modal";
 import AuthModal from "./components/auth/AuthModal";
+import AuthModalAutoOpen from "./components/auth/AuthModalAutoOpen";
 
 export const metadata: Metadata = {
   title: "Dawai365 – Online Medical Store",
@@ -24,10 +25,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className="min-h-screen bg-gray-50 text-gray-900">
-        <AuthProvider> {/* ⬅️ wrap everything */}
+        {/* Auth first so everything inside can consume it */}
+        <AuthProvider>
+          {/* Modal provider wraps the modal + auto-opener */}
           <AuthModalProvider>
+            {/* global auth modal + auto-open when URL has ?login=1 */}
+            <AuthModal />
+            <AuthModalAutoOpen />
+
             <CategoriesProvider initialData={product_categories}>
-              <AuthModal />
               <div className="flex min-h-screen flex-col">
                 <Header />
                 <main className="flex-1">{children}</main>

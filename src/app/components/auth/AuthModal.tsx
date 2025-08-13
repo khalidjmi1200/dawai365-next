@@ -1,3 +1,4 @@
+// src/app/components/auth/AuthModal.tsx
 "use client";
 
 import { useEffect, useState } from "react";

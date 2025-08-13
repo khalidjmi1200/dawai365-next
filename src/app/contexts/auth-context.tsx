@@ -1,6 +1,8 @@
+// src/app/contexts/auth-context.tsx
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Customer = {
   id?: string;
@@ -8,23 +10,32 @@ type Customer = {
   first_name?: string;
   last_name?: string;
   phone?: string;
+  metadata?: Record<string, any>;
 };
 
 type Status = "idle" | "loading" | "authenticated" | "unauthenticated";
 
+type LoginOpts = { returnTo?: string; redirect?: boolean };
+type LogoutOpts = { redirectTo?: string };
+
 type Ctx = {
   user: Customer | null;
   status: Status;
-  login: (email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
+  returnTo?: string;
+  setReturnTo: (path?: string) => void;
+  login: (email: string, password: string, opts?: LoginOpts) => Promise<void>;
+  logout: (opts?: LogoutOpts) => Promise<void>;
   refresh: () => Promise<void>;
 };
 
 const AuthCtx = createContext<Ctx | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+
   const [user, setUser] = useState<Customer | null>(null);
   const [status, setStatus] = useState<Status>("idle");
+  const [returnTo, setReturnTo] = useState<string | undefined>(undefined);
 
   async function refresh() {
     try {
@@ -43,7 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, opts?: LoginOpts) {
     setStatus("loading");
     const res = await fetch("/api/auth/login", {
       method: "POST",
@@ -56,11 +67,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStatus("unauthenticated");
       throw new Error((j as any)?.message || "Login failed");
     }
+
     await refresh();
-    window.dispatchEvent(new Event("auth:changed"));
+
+    // notify listeners
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("auth:changed"));
+    }
+
+    // redirect to intended page if provided or previously stored
+    const dest = opts?.returnTo ?? returnTo;
+    const shouldRedirect = opts?.redirect !== false; // default true
+    if (dest && shouldRedirect) {
+      setReturnTo(undefined); // consume it once
+      router.replace(dest);
+    }
   }
 
-  async function logout() {
+  async function logout(opts?: LogoutOpts) {
     setStatus("loading");
     await fetch("/api/auth/logout", {
       method: "POST",
@@ -68,7 +92,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setUser(null);
     setStatus("unauthenticated");
-    window.dispatchEvent(new Event("auth:changed"));
+    setReturnTo(undefined);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("auth:changed"));
+    }
+    if (opts?.redirectTo) router.replace(opts?.redirectTo);
   }
 
   useEffect(() => {
@@ -76,8 +104,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, login, logout, refresh }),
-    [user, status]
+    () => ({ user, status, returnTo, setReturnTo, login, logout, refresh }),
+    [user, status, returnTo]
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
