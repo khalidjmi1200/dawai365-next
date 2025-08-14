@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 
 import { useMemo, useState, type ReactNode } from "react";
 import { X, Trash2, Minus, Plus, ShoppingCart } from "lucide-react";
@@ -25,9 +26,20 @@ export default function CartSheet({ trigger }: { trigger?: TriggerRender }) {
 
   const inc = (id: string) => setItems(xs => xs.map(x => x.id === id ? { ...x, qty: x.qty + 1 } : x));
   const dec = (id: string) => setItems(xs => xs.map(x => x.id === id ? { ...x, qty: Math.max(1, x.qty - 1) } : x));
-  const rm  = (id: string) => setItems(xs => xs.filter(x => x.id !== id));
+  const rm = (id: string) => setItems(xs => xs.filter(x => x.id !== id));
 
   const openDrawer = () => setOpen(true);
+
+  useEffect(() => {
+    const onOpen = () => {
+      // whatever you already use to open your Sheet
+      setOpen(true);                 // ← or your own openCart()
+      document.body.classList.add("cart-open"); // lets MiniCart know Sheet handled it
+    };
+    window.addEventListener("cart:open", onOpen);
+    return () => window.removeEventListener("cart:open", onOpen);
+  }, []);
+
 
   return (
     <>
