@@ -9,7 +9,6 @@ import WhatsAppButton from "./WhatsAppButton";
 import QuickContacts from "./QuickContacts";
 import Logo from "../Logo";
 import AccountMenu from "./AccountMenu";
-import CartSheet from "../cart/CartSheet";
 
 export default function MainRow() {
   const { data } = useStoreSettings();
@@ -33,7 +32,6 @@ export default function MainRow() {
 
           {/* Actions */}
           <div className="ml-auto flex items-center gap-3 md:gap-4 flex-wrap md:flex-nowrap">
-            {/* ✅ Always visible. Compact on xs/sm via internal styles */}
             <span className="shrink-0">
               <WhatsAppButton compact />
             </span>
@@ -56,8 +54,9 @@ export default function MainRow() {
               India
             </div>
 
+            {/* Cart button opens the global drawer */}
             <span className="shrink-0">
-              <CartSheet trigger={({ onClick, count }) => <CartButton count={count} onClick={onClick} />} />
+              <CartButton />
             </span>
           </div>
 
