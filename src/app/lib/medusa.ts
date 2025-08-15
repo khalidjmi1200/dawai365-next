@@ -95,3 +95,20 @@ export async function fetchTopLevelCategories() {
   const all = await fetchStoreCategories();
   return all.filter((c: any) => c.parent_category_id === null);
 }
+
+// src/app/lib/medusa.ts (add this)
+export async function searchStoreProducts(
+  q: string,
+  limit = 5,
+  extra: Record<string, any> = {}
+) {
+  try {
+    const params: Record<string, any> = { q, limit, ...extra };
+    // If you want region-aware pricing in search cards:
+    // if (extra.region_id) params.fields = "*variants.calculated_price";
+    const { data } = await storeApi.get("/products", { params });
+    return data?.products ?? [];
+  } catch (e) {
+    throw new Error(`searchStoreProducts failed: ${errMsg(e)}`);
+  }
+}
