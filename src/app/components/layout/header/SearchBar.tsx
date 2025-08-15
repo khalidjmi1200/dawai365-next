@@ -52,7 +52,7 @@ export default function SearchBar({ size = "lg" }: { size?: "md" | "lg" }) {
     ...productSuggestions.map((p) => ({
       kind: "prod" as const,
       label: p.title,
-      href: `/product/${p.handle}`,
+      href: `/products/${p.handle}`,
     })),
   ];
 

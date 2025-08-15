@@ -16,6 +16,7 @@ import { Manrope } from "next/font/google";
 // ---- Global font (one-time) ----
 const manrope = Manrope({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -34,7 +35,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${manrope.variable} font-sans antialiased min-h-screen bg-gray-50 text-gray-900`}>
+      <head>
+        {/* Icons (Material Symbols Rounded) */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:FILL,GRAD,opsz,wght@0,0,24,400&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className={`${manrope.variable} font-sans antialiased text-neutral-900 bg-background h-full`}>
         <AuthProvider>
           <AuthModalProvider>
             {/* Global auth modal + auto-open when URL has ?login=1 */}

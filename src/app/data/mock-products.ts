@@ -29,6 +29,7 @@ export type MockProduct = {
   drugSchedule?: "OTC" | "H" | "H1" | "X"
   description?: string
   weightNet?: string // e.g., "1200 g"
+  inStock?: true
 }
 
 export const MOCK_PRODUCTS: MockProduct[] = [
