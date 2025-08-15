@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     // Optionally pass region_id if you want region pricing:
     // const regionId = await fetchDefaultRegionId();
+    console.log(url)
     const products = await searchStoreProducts(q, limit /*, { region_id: regionId }*/);
 
     // Map to your existing suggestion format
@@ -26,6 +27,8 @@ export async function GET(req: NextRequest) {
       href: `/products/${p.handle || p.id}`,
       thumbnail: p.thumbnail || p.images?.[0]?.url || null,
     }));
+
+    console.log(items)
 
     return NextResponse.json({ items }, { status: 200 });
   } catch (err) {
