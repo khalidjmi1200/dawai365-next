@@ -47,7 +47,7 @@ export default function MiniCartSticky() {
             {s.count} item{s.count > 1 ? "s" : ""}
           </div>
           <div className="text-[15px] font-semibold text-gray-900">
-            {s.currency || "₹"} {(s.total / 100).toFixed(2)}
+            {s.currency || "₹"} {(s.total).toFixed(2)}
           </div>
           <div className="text-[11px] text-emerald-700">You saved ₹24.80!</div>
         </div>

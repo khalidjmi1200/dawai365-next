@@ -1,12 +1,13 @@
 // src/app/products/[slug]/page.tsx
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { fetchDefaultRegionId } from "@/lib/medusa";
+import PdpClient from "./PdpClient";
 
 export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ slug?: string }> };
 
-// ✅ headers() is async now
 async function getBaseUrl() {
   const h = await headers();
   const proto = h.get("x-forwarded-proto") ?? "http";
@@ -15,15 +16,16 @@ async function getBaseUrl() {
 }
 
 export default async function ProductPage({ params }: PageProps) {
-  // ✅ params must be awaited
   const { slug } = await params;
   if (!slug || typeof slug !== "string") return notFound();
 
-  // Build absolute URL for server fetch
-  const base = process.env.NEXT_PUBLIC_BASE_URL || (await getBaseUrl());
-  const url = new URL(`/api/products/${encodeURIComponent(slug)}`, base).toString();
+  const region_id = await fetchDefaultRegionId();
 
-  const res = await fetch(url, { cache: "no-store" });
+  const base = process.env.NEXT_PUBLIC_BASE_URL || (await getBaseUrl());
+  const url = new URL(`/api/products/${encodeURIComponent(slug)}`, base);
+  if (region_id) url.searchParams.set("region_id", region_id);
+
+  const res = await fetch(url.toString(), { cache: "no-store" });
   if (!res.ok) return notFound();
 
   const { product } = (await res.json()) as { product: any };
@@ -32,23 +34,34 @@ export default async function ProductPage({ params }: PageProps) {
   console.log("PDP product:", JSON.stringify(product, null, 2));
 
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
-        <h1 className="text-2xl font-semibold">{product.title}</h1>
-        {product.subtitle && <p className="text-neutral-600">{product.subtitle}</p>}
-        <div className="mt-3 space-y-1 text-sm text-neutral-500">
-          <div>Handle: <code>{product.handle}</code></div>
-          <div>Type: <code>{product.type ?? "—"}</code></div>
-          <div>Variants: <code>{product.variants?.length ?? 0}</code></div>
-          <div>Options: <code>{product.options?.length ?? 0}</code></div>
+    <div className="mx-auto max-w-5xl p-6">
+      <div className="grid gap-8 md:grid-cols-2">
+        {/* Left: simple image for now */}
+        <div className="rounded-xl border bg-white p-4">
+          <div className="aspect-square w-full overflow-hidden rounded-lg bg-neutral-100">
+            {/* keep it simple while we wire */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              alt={product.images?.[0]?.alt ?? product.title}
+              src={product.images?.[0]?.url ?? product.thumbnail ?? "/placeholder.svg"}
+              className="h-full w-full object-cover"
+            />
+          </div>
         </div>
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-medium">Show raw product JSON</summary>
-          <pre className="mt-2 overflow-auto rounded bg-neutral-50 p-3 text-xs">
-            {JSON.stringify(product, null, 2)}
-          </pre>
-        </details>
+
+        {/* Right: interactive block */}
+        <div className="rounded-xl border bg-white p-4">
+          <PdpClient product={product} />
+        </div>
       </div>
+
+      {/* Dev: raw JSON */}
+      <details className="mt-6">
+        <summary className="cursor-pointer text-sm font-medium">Show raw product JSON</summary>
+        <pre className="mt-2 overflow-auto rounded bg-neutral-50 p-3 text-xs">
+          {JSON.stringify(product, null, 2)}
+        </pre>
+      </details>
     </div>
   );
 }

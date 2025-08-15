@@ -1,3 +1,4 @@
+// src/app/lib/medusa.ts
 import axios from "axios";
 import { MEDUSA_BASE_URL, MEDUSA_STORE_URL, MEDUSA_PUBLISHABLE_KEY } from "./env";
 
@@ -5,13 +6,11 @@ import { MEDUSA_BASE_URL, MEDUSA_STORE_URL, MEDUSA_PUBLISHABLE_KEY } from "./env
 export const adminApi = axios.create({
   baseURL: MEDUSA_BASE_URL,
   headers: { "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY },
-//   withCredentials: true,
 });
 
 export const storeApi = axios.create({
   baseURL: MEDUSA_STORE_URL,
   headers: { "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY },
-//   withCredentials: true,
 });
 
 // ----- Utilities -----
@@ -20,10 +19,10 @@ function errMsg(e: unknown) {
   return String(e);
 }
 
-// Regions
+// ----- Regions (use STORE endpoint) -----
 export async function fetchRegions() {
   try {
-    const { data } = await adminApi.get("/regions");
+    const { data } = await storeApi.get("/regions");
     return data?.regions ?? [];
   } catch (e) {
     throw new Error(`fetchRegions failed: ${errMsg(e)}`);
@@ -38,7 +37,7 @@ export async function fetchDefaultRegionId() {
   return _defaultRegionId;
 }
 
-// Products
+// ----- Products -----
 export async function fetchStoreProducts(params: Record<string, any>) {
   try {
     const { data } = await storeApi.get("/products", { params });
@@ -59,7 +58,24 @@ export async function fetchProductDetail(id: string, region_id?: string) {
   }
 }
 
-// Collections
+// Optional: by handle -> product (first match)
+export async function fetchProductByHandle(handle: string, region_id?: string) {
+  try {
+    const params: Record<string, any> = {
+      handle,
+      limit: 1,
+      fields: "*variants.calculated_price",
+    };
+    if (region_id) params.region_id = region_id;
+
+    const { data } = await storeApi.get("/products", { params });
+    return Array.isArray(data?.products) ? data.products[0] : null;
+  } catch (e) {
+    throw new Error(`fetchProductByHandle failed: ${errMsg(e)}`);
+  }
+}
+
+// ----- Collections -----
 export async function fetchCollections() {
   try {
     const { data } = await adminApi.get("/collections");
@@ -79,24 +95,7 @@ export async function fetchProductsByCollection(collectionId: string, regionId?:
   return fetchStoreProducts(params);
 }
 
-// Categories
-export async function fetchStoreCategories() {
-  try {
-    const { data } = await storeApi.get("/product-categories", {
-      params: { include_descendants_tree: true },
-    });
-    return data?.product_categories ?? [];
-  } catch (e) {
-    throw new Error(`fetchStoreCategories failed: ${errMsg(e)}`);
-  }
-}
-
-export async function fetchTopLevelCategories() {
-  const all = await fetchStoreCategories();
-  return all.filter((c: any) => c.parent_category_id === null);
-}
-
-// src/app/lib/medusa.ts (add this)
+// ----- Search (can be region-aware when region_id is passed) -----
 export async function searchStoreProducts(
   q: string,
   limit = 5,
@@ -104,11 +103,26 @@ export async function searchStoreProducts(
 ) {
   try {
     const params: Record<string, any> = { q, limit, ...extra };
-    // If you want region-aware pricing in search cards:
-    // if (extra.region_id) params.fields = "*variants.calculated_price";
+    // if extra.region_id present, fields already can include calculated_price
     const { data } = await storeApi.get("/products", { params });
     return data?.products ?? [];
   } catch (e) {
     throw new Error(`searchStoreProducts failed: ${errMsg(e)}`);
   }
+}
+
+// ----- Bare fetch helper (useful if needed) -----
+export async function fetchStoreJSON<T>(path: string, init?: RequestInit & { revalidate?: number }) {
+  const { revalidate = 60, ...rest } = init || {};
+  const res = await fetch(`${MEDUSA_STORE_URL}${path}`, {
+    ...rest,
+    headers: {
+      "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY,
+      "content-type": "application/json",
+      ...(rest?.headers || {}),
+    },
+    next: { revalidate },
+  });
+  if (!res.ok) throw new Error(`fetch ${path} failed: ${res.status}`);
+  return (await res.json()) as T;
 }
