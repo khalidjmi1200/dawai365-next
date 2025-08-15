@@ -3,55 +3,45 @@
 import { useMemo, useState } from "react";
 import type { UIProduct, UIVariant } from "@/types/product";
 import { Minus, Plus } from "lucide-react";
-import { useCart } from "@/contexts/cart-context"; // ← NEW
-
-function formatMoney(amount: number | null, currency_code: string | null) {
-  if (amount == null) return "—";
-  const code = (currency_code || "INR").toUpperCase();
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency: code }).format(amount);
-  } catch {
-    return `${amount} ${code}`;
-  }
-}
+import { useCart } from "@/contexts/cart-context";
+import { toMajor, formatMoney } from "@/lib/money";
 
 type Props = { product: UIProduct };
 
 export default function PdpClient({ product }: Props) {
-  const { add, busy } = useCart();          // ← NEW
+  const { add, busy } = useCart();
 
-  // initialize selection from first variant if possible, otherwise first value of each option
+  // initial variant selection
   const initialSelection = useMemo(() => {
     if (product.variants?.[0]?.options) return { ...product.variants[0].options };
     const obj: Record<string, string> = {};
-    (product.options || []).forEach((o) => {
-      obj[o.title] = o.values?.[0] ?? "";
-    });
+    (product.options || []).forEach((o) => (obj[o.title] = o.values?.[0] ?? ""));
     return obj;
   }, [product]);
 
   const [selected, setSelected] = useState<Record<string, string>>(initialSelection);
-  const [qty, setQty] = useState(1);        // ← NEW
+  const [qty, setQty] = useState(1);
 
   const selectedVariant: UIVariant | undefined = useMemo(() => {
     const all = product.variants || [];
     return (
-      all.find((v) =>
-        Object.entries(v.options || {}).every(([k, vval]) => selected[k] === vval)
-      ) || all[0]
+      all.find((v) => Object.entries(v.options || {}).every(([k, vval]) => selected[k] === vval)) ||
+      all[0]
     );
   }, [product.variants, selected]);
 
-  const priceLabel = formatMoney(selectedVariant?.price ?? null, selectedVariant?.currency_code ?? null);
+  // If variant.price is minor, convert using toMajor
+  const priceLabel = formatMoney(
+    toMajor(selectedVariant?.price ?? 0),
+    selectedVariant?.currency_code ?? "INR"
+  );
 
-  async function onAdd() {                   // ← NEW
+  async function onAdd() {
     if (!selectedVariant) return;
     try {
-      await add(selectedVariant.id, qty);
-      // the hook will open CartSheet via cart:open
+      await add(selectedVariant.id, qty); // provider opens cart explicitly
     } catch (e) {
       console.error("add to cart failed", e);
-      // optional: show a toast if you use your toast hook
     }
   }
 
@@ -67,7 +57,7 @@ export default function PdpClient({ product }: Props) {
           <div className="text-2xl font-bold">{priceLabel}</div>
           {selectedVariant?.mrp && (
             <div className="text-sm text-neutral-500 line-through">
-              {formatMoney(selectedVariant.mrp, selectedVariant.currency_code)}
+              {formatMoney(toMajor(selectedVariant.mrp), selectedVariant.currency_code ?? "INR")}
             </div>
           )}
         </div>
@@ -82,10 +72,7 @@ export default function PdpClient({ product }: Props) {
               <select
                 className="rounded-lg border bg-white px-3 py-2"
                 value={selected[opt.title] ?? ""}
-                onChange={(e) => {
-                  const next = { ...selected, [opt.title]: e.target.value };
-                  setSelected(next);
-                }}
+                onChange={(e) => setSelected({ ...selected, [opt.title]: e.target.value })}
               >
                 {opt.values.map((v) => (
                   <option key={v} value={v}>
@@ -132,14 +119,6 @@ export default function PdpClient({ product }: Props) {
           Variant: <code>{selectedVariant?.title ?? "—"}</code>
         </span>
       </div>
-
-      {/* Debug */}
-      <details className="mt-2">
-        <summary className="cursor-pointer text-sm font-medium">Debug: selection & variant</summary>
-        <pre className="mt-2 overflow-auto rounded bg-neutral-50 p-3 text-xs">
-{JSON.stringify({ selected, selectedVariant }, null, 2)}
-        </pre>
-      </details>
     </div>
   );
 }

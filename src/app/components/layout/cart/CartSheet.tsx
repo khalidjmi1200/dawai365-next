@@ -6,13 +6,12 @@ import { useCart } from "@/contexts/cart-context";
 export default function CartSheet() {
   const {
     items, subtotal, shipping, total, format,
-    open, setOpen, updateQty, remove, busy
+    open, closeCart, updateQty, remove, busy
   } = useCart();
 
-  // increment stays the same
   const inc = (id: string, q: number) => updateQty(id, q + 1);
 
-  // ↓ new: if qty is 1, delete instead of clamping to 1
+  // if qty is 1, delete instead of clamping to 1
   const dec = (id: string, q: number) => {
     if (q <= 1) return remove(id);
     return updateQty(id, q - 1);
@@ -22,12 +21,12 @@ export default function CartSheet() {
 
   return (
     <div className="fixed inset-0 z-[70]">
-      <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+      <div className="absolute inset-0 bg-black/40" onClick={closeCart} />
       <aside className="absolute right-0 top-0 h-full w-[92%] sm:w-[420px] bg-white shadow-xl grid grid-rows-[auto,1fr,auto]">
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h3 className="text-lg font-bold">Your Cart</h3>
-          <button aria-label="Close" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
+          <button aria-label="Close" onClick={closeCart}><X className="h-5 w-5" /></button>
         </div>
 
         {/* Items */}
@@ -100,14 +99,14 @@ export default function CartSheet() {
           <div className="flex gap-2 pt-1">
             <button
               className="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              onClick={() => setOpen(false)}
+              onClick={closeCart}
             >
               Continue Shopping
             </button>
             <Link
               href="/checkout"
               className="flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white text-center hover:bg-emerald-700"
-              onClick={() => setOpen(false)}
+              onClick={closeCart}
             >
               Checkout
             </Link>
