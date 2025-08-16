@@ -15,6 +15,7 @@ import { Manrope } from "next/font/google";
 import { CartProvider } from "@/contexts/cart-context";
 import CartSheet from "@/components/layout/cart/CartSheet"; // mount drawer globally
 
+
 const manrope = Manrope({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
@@ -53,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </div>
 
                 {/* Cart drawer lives here so it's available everywhere */}
-                <CartSheet />
+                <CartSheet /* nonBlocking={true} if you want click-through */ />
               </CategoriesProvider>
 
               {/* Global auth modal controls */}

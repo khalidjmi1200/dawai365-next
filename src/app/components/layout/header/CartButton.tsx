@@ -1,14 +1,14 @@
+// src/app/components/layout/header/CartButton.tsx
 "use client";
-
 import { ShoppingCart } from "lucide-react";
-import { useCart } from "@/contexts/cart-context";
+import { useCart } from "@/contexts/cart-context"; // make sure the path matches your tree
 
 export default function CartButton() {
-  const { count, setOpen } = useCart();
+  const { count, openCart } = useCart();
   return (
     <button
       aria-label="Open cart"
-      onClick={() => setOpen(true)}
+      onClick={openCart}
       className="relative rounded-xl border bg-white p-2 hover:bg-gray-50"
     >
       <ShoppingCart className="h-5 w-5" />
