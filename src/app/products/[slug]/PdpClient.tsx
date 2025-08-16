@@ -114,21 +114,7 @@ export default function PdpClient({ product }: Props) {
         </div>
       )}
 
-      {/* FBT */}
-      <FbtMini
-        base={{
-          id: selectedVariant?.id || product.variants?.[0]?.id || product.id,
-          title: product.title,
-          priceMajor,
-          currency,
-          image: product.images?.[0]?.url || product.thumbnail || "/placeholder.svg",
-        }}
-        extras={[
-          { id: "thermo-001", title: "Digital Thermometer", priceMajor: 249, currency, image: "/placeholder.svg", checked: true },
-          { id: "vitc-500", title: "Vitamin C 500mg", priceMajor: 199, currency, image: "/placeholder.svg" },
-        ]}
-        onAddBundle={onAddBundle}
-      />
+  
 
       {/* Buy box (just flows in order; the entire column is scrollable) */}
       <BuyBox
@@ -147,6 +133,21 @@ export default function PdpClient({ product }: Props) {
         returnText="Hassle-free 7-day returns"
         supportText="24/7 customer support"
         pickupText="Pickup available at nearby stores"
+      />
+          {/* FBT */}
+      <FbtMini
+        base={{
+          id: selectedVariant?.id || product.variants?.[0]?.id || product.id,
+          title: product.title,
+          priceMajor,
+          currency,
+          image: product.images?.[0]?.url || product.thumbnail || "/placeholder.svg",
+        }}
+        extras={[
+          { id: "thermo-001", title: "Digital Thermometer", priceMajor: 249, currency, image: "/placeholder.svg", checked: true },
+          { id: "vitc-500", title: "Vitamin C 500mg", priceMajor: 199, currency, image: "/placeholder.svg" },
+        ]}
+        onAddBundle={onAddBundle}
       />
     </div>
   );
