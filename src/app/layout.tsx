@@ -15,6 +15,8 @@ import { Manrope } from "next/font/google";
 import { CartProvider } from "@/contexts/cart-context";
 import CartSheet from "@/components/layout/cart/CartSheet"; // mount drawer globally
 
+// ✅ Correct path for shadcn toaster in your repo
+import { Toaster } from "@/components/ui/toaster";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -51,6 +53,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Header />
                   <main className="flex-1">{children}</main>
                   <Footer />
+                  {/* ✅ Toaster mounted once, globally */}
+                  <Toaster />
                 </div>
 
                 {/* Cart drawer lives here so it's available everywhere */}
