@@ -5,21 +5,18 @@ import Image from "next/image";
 import { Heart, Share2 } from "lucide-react";
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
+import { useWishlist } from "@/hooks/use-wishlist";
 
 type Img = { url: string; alt?: string | null };
 
 type Props = {
   images: Img[];
-  /** Prefer passing slug; otherwise we’ll infer from the URL on the client */
   slug?: string;
-  /** Optional: pass the selected variant ID for a more specific share */
   variantId?: string;
-  /** Optional: current customer/user id to embed in the code */
   customerId?: string;
 };
 
 export default function ImageGallery({ images, slug, variantId, customerId }: Props) {
-  // Deduplicate/sanitize
   const imgs = useMemo(() => {
     const seen = new Set<string>();
     return (images ?? []).filter((im) => {
@@ -35,7 +32,6 @@ export default function ImageGallery({ images, slug, variantId, customerId }: Pr
 
   return (
     <div className="flex h-full w-full flex-col gap-3">
-      {/* Main image area */}
       <div className="relative flex-1 min-h-[220px] w-full overflow-hidden rounded-xl bg-neutral-50">
         <Image
           src={main.url}
@@ -45,12 +41,9 @@ export default function ImageGallery({ images, slug, variantId, customerId }: Pr
           sizes="(min-width:1024px) 560px, 100vw"
           priority
         />
-
-        {/* Vertical overlay actions (memoized, no flicker) */}
         <OverlayActions slug={slug} variantId={variantId} customerId={customerId} />
       </div>
 
-      {/* Thumbnails */}
       {imgs.length > 1 && (
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
           {imgs.map((im, idx) => {
@@ -104,7 +97,7 @@ const OverlayActions = memo(function OverlayActions({
       className="absolute right-3 top-3 flex flex-col gap-2 transform-gpu will-change-transform"
       style={{ backfaceVisibility: "hidden" }}
     >
-      <WishlistButton />
+      <WishlistButton slug={slug} />
       <ShareButton slug={slug} variantId={variantId} customerId={customerId} />
     </div>
   );
@@ -112,20 +105,73 @@ const OverlayActions = memo(function OverlayActions({
 
 /* ---------------------- Wishlist ---------------------- */
 
-const WishlistButton = memo(function WishlistButton() {
-  const onWishlist = useCallback(() => {
-    // TODO: wire wishlist API + toast
-  }, []);
+/* ---------------------- Wishlist (fixed) ---------------------- */
+
+const WishlistButton = memo(function WishlistButton({ slug }: { slug?: string }) {
+  const { toast } = useToast();
+  const { ready, loading, isSaved, toggle } = useWishlist();
+
+  // Infer slug from URL if not provided via props
+  const resolvedSlug =
+    slug ||
+    (typeof window !== "undefined"
+      ? window.location.pathname.split("/").filter(Boolean).pop() ?? undefined
+      : undefined);
+
+  // Compute active state (falls back to false until ready)
+  const active = resolvedSlug ? (ready ? isSaved(resolvedSlug) : false) : false;
+
+  const [busy, setBusy] = useState(false);
+
+  const onClick = useCallback(async () => {
+    if (!resolvedSlug || busy) return;
+    setBusy(true);
+
+    // snapshot previous state for correct toast
+    const wasActive = isSaved(resolvedSlug);
+
+    try {
+      await toggle(resolvedSlug);
+
+      if (wasActive) {
+        toast({ title: "Removed from wishlist" });
+      } else {
+        toast({ title: "Saved to wishlist" });
+      }
+    } catch (e) {
+      toast({
+        title: "Wishlist error",
+        description: e instanceof Error ? e.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, [resolvedSlug, busy, isSaved, toggle, toast]);
+
+  // Disable only if we truly have no slug or an action is in-flight
+  const disabled = !resolvedSlug || busy;
 
   return (
     <button
-      onClick={onWishlist}
-      className="relative inline-flex items-center gap-1 rounded-full bg-rose-500 text-white px-3 py-1.5 text-xs font-medium shadow-sm hover:bg-rose-600"
-      title="Add to wishlist"
-      aria-label="Add to wishlist"
+      onClick={onClick}
+      disabled={disabled}
+      className={[
+        "relative inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition",
+        active
+          ? "bg-rose-600 text-white hover:bg-rose-700"
+          : "bg-rose-500 text-white hover:bg-rose-600",
+        disabled ? "opacity-80 cursor-not-allowed" : "",
+      ].join(" ")}
+      title={active ? "Remove from wishlist" : "Add to wishlist"}
+      aria-label={active ? "Remove from wishlist" : "Add to wishlist"}
+      aria-pressed={!!active}
+      aria-busy={busy}
     >
-      <Heart className="h-4 w-4" />
-      <span className="whitespace-nowrap">Wishlist</span>
+      <Heart className="h-4 w-4" {...(active ? { fill: "currentColor" } : {})} />
+      <span className="whitespace-nowrap">
+        {busy ? "Updating…" : active ? "Wishlisted" : "Wishlist"}
+      </span>
     </button>
   );
 });
@@ -180,7 +226,7 @@ function ShareButton({
       } catch {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(url);
-          showInline(); // inline bubble near the button
+          showInline();
           return;
         }
         window.open(url, "_blank", "noopener,noreferrer");
@@ -212,7 +258,6 @@ function ShareButton({
         aria-busy={busy}
       >
         <Share2 className="h-4 w-4" />
-        {/* Keep label width constant to prevent layout shift */}
         <span className="inline-block w-[76px] text-left">
           {busy ? "Generating…" : "Share"}
         </span>

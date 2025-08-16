@@ -14,6 +14,8 @@ import DeliveryETA from "@/components/products/DeliveryETA";
 import PincodeCheck from "@/components/products/PincodeCheck";
 import FbtMini from "@/components/products/FbtMini";
 import BuyBox from "@/components/products/BuyBox";
+import dynamic from "next/dynamic";
+
 
 type Props = { product: UIProduct };
 
@@ -23,6 +25,8 @@ export default function PdpClient({ product }: Props) {
 
     // Use cart subtotal directly (MAJOR) so PDP progress bar matches cart
     const cartSubtotalMajor = subtotal ?? 0;
+    const DeliveryETA = dynamic(() => import("@/components/products/DeliveryETA"), { ssr: false });
+
 
     // Initial option selection
     const initialSelection = useMemo(() => {
