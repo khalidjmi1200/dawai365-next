@@ -1,3 +1,4 @@
+// src/app/products/[slug]/PdpClient.tsx
 "use client";
 
 import { useMemo, useState } from "react";
@@ -20,6 +21,7 @@ export default function PdpClient({ product }: Props) {
   const { add, busy } = useCart();
   const { toast } = useToast();
 
+  // Initial option selection
   const initialSelection = useMemo(() => {
     if (product.variants?.[0]?.options) return { ...product.variants[0].options };
     const obj: Record<string, string> = {};
@@ -30,6 +32,7 @@ export default function PdpClient({ product }: Props) {
   const [selected, setSelected] = useState<Record<string, string>>(initialSelection);
   const [qty, setQty] = useState(1);
 
+  // Resolve variant
   const selectedVariant: UIVariant | undefined = useMemo(() => {
     const all = product.variants || [];
     if (!all.length) return undefined;
@@ -40,6 +43,7 @@ export default function PdpClient({ product }: Props) {
     );
   }, [product.variants, selected]);
 
+  // Pricing
   const currency = (selectedVariant?.currency_code ?? "INR").toUpperCase();
   const priceMajor = toMajor(selectedVariant?.price ?? 0);
   const mrpMajor = selectedVariant?.mrp != null ? toMajor(selectedVariant.mrp) : undefined;
@@ -84,7 +88,7 @@ export default function PdpClient({ product }: Props) {
         </p>
       </div>
 
-      {/* Offer chips + ETA + pincode */}
+      {/* Offers · ETA · Pincode */}
       <div className="flex flex-wrap items-center gap-3">
         <OfferChips offers={defaultOffers} />
         <DeliveryETA cutoffHourLocal={17} />
@@ -92,7 +96,7 @@ export default function PdpClient({ product }: Props) {
         <PincodeCheck />
       </div>
 
-      {/* Pack Size (single row, scrollable on small) */}
+      {/* Pack Size */}
       {!!product.options?.length && (
         <div className="space-y-2">
           {product.options.map((opt) => (
@@ -114,9 +118,23 @@ export default function PdpClient({ product }: Props) {
         </div>
       )}
 
-  
+      {/* FBT */}
+      <FbtMini
+        base={{
+          id: selectedVariant?.id || product.variants?.[0]?.id || product.id,
+          title: product.title,
+          priceMajor,
+          currency,
+          image: product.images?.[0]?.url || product.thumbnail || "/placeholder.svg",
+        }}
+        extras={[
+          { id: "thermo-001", title: "Digital Thermometer", priceMajor: 249, currency, image: "/placeholder.svg", checked: true },
+          { id: "vitc-500", title: "Vitamin C 500mg", priceMajor: 199, currency, image: "/placeholder.svg" },
+        ]}
+        onAddBundle={onAddBundle}
+      />
 
-      {/* Buy box (just flows in order; the entire column is scrollable) */}
+      {/* Buy Box */}
       <BuyBox
         priceMajor={priceMajor}
         mrpMajor={mrpMajor}
@@ -133,21 +151,6 @@ export default function PdpClient({ product }: Props) {
         returnText="Hassle-free 7-day returns"
         supportText="24/7 customer support"
         pickupText="Pickup available at nearby stores"
-      />
-          {/* FBT */}
-      <FbtMini
-        base={{
-          id: selectedVariant?.id || product.variants?.[0]?.id || product.id,
-          title: product.title,
-          priceMajor,
-          currency,
-          image: product.images?.[0]?.url || product.thumbnail || "/placeholder.svg",
-        }}
-        extras={[
-          { id: "thermo-001", title: "Digital Thermometer", priceMajor: 249, currency, image: "/placeholder.svg", checked: true },
-          { id: "vitc-500", title: "Vitamin C 500mg", priceMajor: 199, currency, image: "/placeholder.svg" },
-        ]}
-        onAddBundle={onAddBundle}
       />
     </div>
   );

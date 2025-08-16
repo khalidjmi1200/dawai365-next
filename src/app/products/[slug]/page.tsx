@@ -5,7 +5,6 @@ import { fetchDefaultRegionId } from "@/lib/medusa";
 import PdpClient from "./PdpClient";
 import ImageGallery from "@/components/products/ImageGallery";
 
-
 export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ slug?: string }> };
@@ -50,41 +49,37 @@ export default async function ProductPage({ params }: PageProps) {
     <section className="container mx-auto px-4 sm:px-6 py-6">
       <Breadcrumbs title={product.title} />
 
-      {/* IMPORTANT: allow children to shrink/scroll */}
+      {/* Grid; allow children to shrink/scroll */}
       <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-start md:[&>*]:min-h-0">
-
-        {/* Left: image card */}
+        {/* Left: image card with a reliable, capped height */}
         <div className="rounded-2xl border bg-white p-4 shadow-sm min-h-0">
           <div
             className="
-      h-[46vh]           /* phones: ~half screen */
-      min-h-[280px]
-      sm:h-[52vh]        /* tablets */
-      lg:h-[560px]       /* desktop: solid, reliable height */
-      lg:max-h-[calc(100dvh-var(--sticky-top,96px)-32px)]  /* but never exceed sticky column */
-    "
+              h-[46vh] min-h-[280px]
+              sm:h-[52vh]
+              lg:h-[560px]
+              lg:max-h-[calc(100dvh-var(--sticky-top,96px)-32px)]
+            "
           >
             <ImageGallery images={product.images ?? []} />
           </div>
         </div>
 
-
-
-        {/* Right: sticky, scrollable column (no fixed height) */}
+        {/* Right: sticky, scrollable column like noon.com */}
         <aside
           className={[
-            // desktop sticky like noon
             "rounded-2xl border bg-white p-4 shadow-sm",
-            "flex flex-col min-h-0",              // let it shrink
-            "lg:sticky lg:top-[var(--sticky-top,96px)]", // adjust as your header height
-            "lg:max-h-[calc(100dvh-var(--sticky-top,96px)-24px)]", // 24px bottom gap
-            "lg:overflow-y-auto",                 // makes the whole column scroll
+            "flex flex-col min-h-0",
+            "lg:sticky lg:top-[var(--sticky-top,96px)]",
+            "lg:max-h-[calc(100dvh-var(--sticky-top,96px)-24px)]",
+            "lg:overflow-y-auto",
           ].join(" ")}
         >
           <PdpClient product={product} />
         </aside>
       </div>
 
+      {/* Dev JSON (optional) */}
       <details className="mt-6">
         <summary className="cursor-pointer text-sm font-medium">Show raw product JSON</summary>
         <pre className="mt-2 overflow-auto rounded bg-neutral-50 p-3 text-xs">
