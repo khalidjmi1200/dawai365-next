@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { fetchDefaultRegionId } from "@/lib/medusa";
 import PdpClient from "./PdpClient";
+import ImageGallery from "@/components/products/ImageGallery";
+
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,21 @@ export default async function ProductPage({ params }: PageProps) {
   const { product } = (await res.json()) as { product: any };
   if (!product) return notFound();
 
+  function Breadcrumbs({ title }: { title: string }) {
+    return (
+      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-slate-600">
+        <ol className="flex flex-wrap items-center gap-1">
+          <li><a className="hover:underline" href="/">Home</a></li>
+          <li aria-hidden>›</li>
+          <li><a className="hover:underline" href="/products">Products</a></li>
+          <li aria-hidden>›</li>
+          <li className="font-medium text-slate-900 truncate max-w-[50ch]">{title}</li>
+        </ol>
+      </nav>
+    );
+  }
+
+
   return (
     /**
      * ✅ Use the same container as your header (perfect L/R alignment).
@@ -38,23 +55,19 @@ export default async function ProductPage({ params }: PageProps) {
      *    Tweak the number to taste (e.g., 560–720px).
      */
     <section className="container mx-auto px-4 sm:px-6 py-6 lg:[--pdp-h:640px]">
+      {/* Breadcrumbs go here */}
+      <Breadcrumbs title={product.title} />
+
       {/* Two columns; stretch items so both cards take the same row height */}
       <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-stretch">
-        {/* Left: image card — EXACT same height as right on lg via var(--pdp-h) */}
+        {/* Left: image card */}
         <div className="rounded-2xl border bg-white p-4 shadow-sm lg:h-[var(--pdp-h)]">
-          <div className="relative h-full w-full overflow-hidden rounded-xl bg-neutral-50">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              alt={product.images?.[0]?.alt ?? product.title}
-              src={product.images?.[0]?.url ?? product.thumbnail ?? "/placeholder.svg"}
-              className="absolute inset-0 h-full w-full object-contain"
-            />
-          </div>
+          <ImageGallery images={product.images ?? []} />
+
         </div>
 
-        {/* Right: buy card — MATCH height via var(--pdp-h) */}
+        {/* Right: buy card */}
         <div className="rounded-2xl border bg-white p-4 shadow-sm flex flex-col lg:h-[var(--pdp-h)]">
-          {/* grow ensures content fills vertically; add your CTA block at bottom if needed */}
           <div className="grow">
             <PdpClient product={product} />
           </div>
@@ -70,4 +83,5 @@ export default async function ProductPage({ params }: PageProps) {
       </details>
     </section>
   );
+
 }

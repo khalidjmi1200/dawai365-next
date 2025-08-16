@@ -6,7 +6,13 @@ import type { UIProduct, UIVariant } from "@/types/product";
 import { useCart } from "@/contexts/cart-context";
 import { toMajor } from "@/lib/money";
 import { useToast } from "@/components/ui/use-toast";
+
+import Stars from "@/components/ui/Stars";
+import OptionPills from "@/components/products/OptionPills";
 import BuyBox from "@/components/products/BuyBox";
+import OfferChips, { defaultOffers } from "@/components/products/OfferChips";
+import DeliveryETA from "@/components/products/DeliveryETA";
+import PincodeCheck from "@/components/products/PincodeCheck";
 
 type Props = { product: UIProduct };
 
@@ -14,7 +20,6 @@ export default function PdpClient({ product }: Props) {
     const { add, busy } = useCart();
     const { toast } = useToast();
 
-    // Initial selection from first variant (or first value of each option)
     const initialSelection = useMemo(() => {
         if (product.variants?.[0]?.options) return { ...product.variants[0].options };
         const obj: Record<string, string> = {};
@@ -25,7 +30,6 @@ export default function PdpClient({ product }: Props) {
     const [selected, setSelected] = useState<Record<string, string>>(initialSelection);
     const [qty, setQty] = useState(1);
 
-    // Match selected options to a variant; fallback to first
     const selectedVariant: UIVariant | undefined = useMemo(() => {
         const all = product.variants || [];
         if (!all.length) return undefined;
@@ -36,7 +40,6 @@ export default function PdpClient({ product }: Props) {
         );
     }, [product.variants, selected]);
 
-    // Pricing (ensure MAJOR units)
     const currency = (selectedVariant?.currency_code ?? "INR").toUpperCase();
     const priceMajor = toMajor(selectedVariant?.price ?? 0);
     const mrpMajor = selectedVariant?.mrp != null ? toMajor(selectedVariant.mrp) : undefined;
@@ -44,7 +47,7 @@ export default function PdpClient({ product }: Props) {
     async function onAdd() {
         if (!selectedVariant) return;
         try {
-            await add(selectedVariant.id, qty); // cart drawer opens from context
+            await add(selectedVariant.id, qty);
         } catch (e) {
             console.error("add to cart failed", e);
             toast({
@@ -56,63 +59,85 @@ export default function PdpClient({ product }: Props) {
     }
 
     return (
-        <div className="space-y-4">
-            {/* Title & subtitle */}
-            <div className="min-w-0">
-                <h1 className="text-2xl font-semibold truncate">{product.title}</h1>
-                {product.subtitle && <p className="text-neutral-600">{product.subtitle}</p>}
+        // flex column so middle scrolls; BuyBox stays pinned
+        <div className="h-full min-h-0 flex flex-col">
+            {/* ── Scrollable content ───────────────────────── */}
+            <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3">
+                {/* Title + rating */}
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h1 className="text-xl sm:text-2xl font-semibold leading-tight">
+                            {product.title}
+                        </h1>
+                        <div className="inline-flex items-center gap-1 text-sm text-amber-700">
+                            <Stars value={4.8} size={14} />
+                            <button className="underline decoration-dotted">35 reviews</button>
+                        </div>
+                    </div>
+                    {product.subtitle && (
+                        <p className="mt-0.5 text-slate-600 line-clamp-2">{product.subtitle}</p>
+                    )}
+                    <p className="mt-0.5 text-xs text-slate-500">
+                        SKU: {selectedVariant?.sku || "—"}
+                        {product.manufacturer ? ` · Manufacturer: ${product.manufacturer}` : ""}
+                    </p>
+                </div>
+
+                {/* Utility row */}
+                <div className="flex flex-wrap items-center gap-3">
+                    <OfferChips offers={defaultOffers} />
+                    <DeliveryETA cutoffHourLocal={17} />
+                    <div className="hidden sm:block h-5 w-px bg-slate-200" />
+                    <PincodeCheck />
+                </div>
+
+
             </div>
 
-            {/* Option selectors */}
+            {/* ── Pinned footer ───────────────────────────── */}
+            <div className="shrink-0 pt-3">
+                <BuyBox
+                    priceMajor={priceMajor}
+                    mrpMajor={mrpMajor}
+                    currency={currency}
+                    qty={qty}
+                    setQty={setQty}
+                    loading={busy}
+                    onAdd={onAdd}
+                    onBuyNow={() => { }}
+                    onWishlist={() => { }}
+                    onShare={() => navigator.share?.({ title: product.title, url: location.href })}
+                    membershipPriceMajor={priceMajor * 0.9}
+                    freeShippingThresholdMajor={499}
+                    etaText="Instant delivery in 2–4h"
+                    codText="Cash on delivery available"
+                    returnText="Hassle-free 7-day returns"
+                    supportText="24/7 customer support"
+                    emiText="Pay in 4 interest-free payments"
+                    pickupText="Pickup available at nearby stores"
+                />
+            </div>
+            {/* Options (one label only) */}
             {!!product.options?.length && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-3">
                     {product.options.map((opt) => (
-                        <label key={opt.id} className="flex flex-col gap-1 text-sm">
-                            <span className="text-neutral-700">{opt.title}</span>
-                            <select
-                                className="rounded-lg border bg-white px-3 py-2"
-                                value={selected[opt.title] ?? ""}
-                                onChange={(e) =>
-                                    setSelected((s) => ({ ...s, [opt.title]: e.target.value }))
-                                }
-                            >
-                                {opt.values.map((v) => (
-                                    <option key={v} value={v}>
-                                        {v}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+                        <div key={opt.id}>
+                            {/* Our custom single label */}
+                            <div className="mb-1 text-sm font-medium text-slate-800">{opt.title}</div>
+                            {/* Make the pills row horizontally scrollable on small screens */}
+                            <OptionPills
+                                option={opt}
+                                selected={selected}
+                                setSelected={setSelected}
+                                variants={product.variants || []}
+                                size="sm"
+                                showLabel={false}              // ← hide OptionPills' own legend
+                                className="overflow-x-auto no-scrollbar" // optional helper
+                            />
+                        </div>
                     ))}
                 </div>
             )}
-
-            {/* Buy Box (price + qty + Add) */}
-            <BuyBox
-                priceMajor={priceMajor}
-                mrpMajor={mrpMajor}
-                currency={currency}
-                qty={qty}
-                setQty={setQty}
-                loading={busy}
-                onAdd={onAdd}
-                onBuyNow={() => {/* optional: create cart + go to checkout */ }}
-                onWishlist={() => {/* optional */ }}
-                onShare={() => navigator.share?.({ title: product.title, url: location.href })}
-                membershipPriceMajor={priceMajor * 0.9}          // optional
-                freeShippingThresholdMajor={499}                 // optional
-                etaText="Instant delivery in 2–4h"
-                codText="Cash on delivery available"
-                returnText="Hassle-free 7-day returns"
-                supportText="24/7 customer support"
-                emiText="Pay in 4 interest-free payments"
-                pickupText="Pickup available at nearby stores"
-            />
-
-            {/* Small variant note */}
-            <div className="text-sm text-neutral-500">
-                Variant: <code>{selectedVariant?.title ?? "—"}</code>
-            </div>
         </div>
     );
 }
