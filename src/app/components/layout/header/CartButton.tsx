@@ -1,7 +1,7 @@
 // src/app/components/layout/header/CartButton.tsx
 "use client";
 import { ShoppingCart } from "lucide-react";
-import { useCart } from "@/contexts/cart-context"; // make sure the path matches your tree
+import { useCart } from "@/contexts/cart-context";
 
 export default function CartButton() {
   const { count, openCart } = useCart();
