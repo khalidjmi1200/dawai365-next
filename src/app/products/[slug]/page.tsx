@@ -31,37 +31,43 @@ export default async function ProductPage({ params }: PageProps) {
   const { product } = (await res.json()) as { product: any };
   if (!product) return notFound();
 
-  console.log("PDP product:", JSON.stringify(product, null, 2));
-
   return (
-    <div className="mx-auto max-w-5xl p-6">
-      <div className="grid gap-8 md:grid-cols-2">
-        {/* Left: simple image for now */}
-        <div className="rounded-xl border bg-white p-4">
-          <div className="aspect-square w-full overflow-hidden rounded-lg bg-neutral-100">
-            {/* keep it simple while we wire */}
+    /**
+     * ✅ Use the same container as your header (perfect L/R alignment).
+     * ✅ Define a PDP height variable for large screens so both cards match.
+     *    Tweak the number to taste (e.g., 560–720px).
+     */
+    <section className="container mx-auto px-4 sm:px-6 py-6 lg:[--pdp-h:640px]">
+      {/* Two columns; stretch items so both cards take the same row height */}
+      <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-stretch">
+        {/* Left: image card — EXACT same height as right on lg via var(--pdp-h) */}
+        <div className="rounded-2xl border bg-white p-4 shadow-sm lg:h-[var(--pdp-h)]">
+          <div className="relative h-full w-full overflow-hidden rounded-xl bg-neutral-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               alt={product.images?.[0]?.alt ?? product.title}
               src={product.images?.[0]?.url ?? product.thumbnail ?? "/placeholder.svg"}
-              className="h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-contain"
             />
           </div>
         </div>
 
-        {/* Right: interactive block */}
-        <div className="rounded-xl border bg-white p-4">
-          <PdpClient product={product} />
+        {/* Right: buy card — MATCH height via var(--pdp-h) */}
+        <div className="rounded-2xl border bg-white p-4 shadow-sm flex flex-col lg:h-[var(--pdp-h)]">
+          {/* grow ensures content fills vertically; add your CTA block at bottom if needed */}
+          <div className="grow">
+            <PdpClient product={product} />
+          </div>
         </div>
       </div>
 
-      {/* Dev: raw JSON */}
+      {/* Dev JSON (optional) */}
       <details className="mt-6">
         <summary className="cursor-pointer text-sm font-medium">Show raw product JSON</summary>
         <pre className="mt-2 overflow-auto rounded bg-neutral-50 p-3 text-xs">
           {JSON.stringify(product, null, 2)}
         </pre>
       </details>
-    </div>
+    </section>
   );
 }
