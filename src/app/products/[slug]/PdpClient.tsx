@@ -18,8 +18,11 @@ import BuyBox from "@/components/products/BuyBox";
 type Props = { product: UIProduct };
 
 export default function PdpClient({ product }: Props) {
-  const { add, busy } = useCart();
+  const { add, busy, subtotal } = useCart(); // subtotal is MAJOR units (₹)
   const { toast } = useToast();
+
+  // Use cart subtotal directly (MAJOR) so PDP progress bar matches cart
+  const cartSubtotalMajor = subtotal ?? 0;
 
   // Initial option selection
   const initialSelection = useMemo(() => {
@@ -32,7 +35,7 @@ export default function PdpClient({ product }: Props) {
   const [selected, setSelected] = useState<Record<string, string>>(initialSelection);
   const [qty, setQty] = useState(1);
 
-  // Resolve variant
+  // Resolve selected variant
   const selectedVariant: UIVariant | undefined = useMemo(() => {
     const all = product.variants || [];
     if (!all.length) return undefined;
@@ -43,7 +46,7 @@ export default function PdpClient({ product }: Props) {
     );
   }, [product.variants, selected]);
 
-  // Pricing
+  // Pricing (major units)
   const currency = (selectedVariant?.currency_code ?? "INR").toUpperCase();
   const priceMajor = toMajor(selectedVariant?.price ?? 0);
   const mrpMajor = selectedVariant?.mrp != null ? toMajor(selectedVariant.mrp) : undefined;
@@ -134,7 +137,7 @@ export default function PdpClient({ product }: Props) {
         onAddBundle={onAddBundle}
       />
 
-      {/* Buy Box */}
+      {/* Buy Box — progress bar uses CART subtotal (MAJOR) + current selection */}
       <BuyBox
         priceMajor={priceMajor}
         mrpMajor={mrpMajor}
@@ -144,8 +147,8 @@ export default function PdpClient({ product }: Props) {
         loading={busy}
         onAdd={onAdd}
         onBuyNow={() => {}}
+        baseSubtotalMajor={cartSubtotalMajor}  // ← ensures PDP bar matches cart logic
         membershipPriceMajor={priceMajor * 0.9}
-        freeShippingThresholdMajor={499}
         etaText="Instant delivery in 2–4h"
         codText="Cash on delivery available"
         returnText="Hassle-free 7-day returns"

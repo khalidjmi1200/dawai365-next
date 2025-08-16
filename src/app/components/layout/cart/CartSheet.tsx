@@ -3,11 +3,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Minus, Plus, Trash2, X, Sparkles, BadgePercent } from "lucide-react";
+import { Minus, Plus, Trash2, X, BadgePercent } from "lucide-react";
 import { useCart } from "@/contexts/cart-context";
+import FreeShippingBar from "@/components/layout/shared/FreeShippingBar";
+import { FREE_SHIP_THRESHOLD_MAJOR } from "@/config/store"; // ✅ single source of truth
 
-// --- simple knobs ---
-const FREE_SHIP_THRESHOLD = 100; // in MAJOR (₹)
 const XSELL: Array<{
   id: string;
   title: string;
@@ -33,18 +33,23 @@ const XSELL: Array<{
 
 export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boolean }) {
   const {
-    items, subtotal, shipping, total, format,
-    open, closeCart, updateQty, remove, busy, add
+    items,
+    subtotal,
+    shipping,
+    total,
+    format,
+    open,
+    closeCart,
+    updateQty,
+    remove,
+    busy,
+    add,
   } = useCart();
 
   const inc = (id: string, q: number) => updateQty(id, q + 1);
   const dec = (id: string, q: number) => (q <= 1 ? remove(id) : updateQty(id, q - 1));
 
   if (!open) return null;
-
-  // free shipping progress
-  const remaining = Math.max(0, FREE_SHIP_THRESHOLD - subtotal);
-  const pct = Math.min(100, Math.round((subtotal / FREE_SHIP_THRESHOLD) * 100));
 
   return (
     <div className={`fixed inset-0 z-[70] ${nonBlocking ? "pointer-events-none" : ""}`}>
@@ -54,13 +59,17 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
         onClick={nonBlocking ? undefined : closeCart}
       />
       {/* Panel */}
-      <aside className="pointer-events-auto absolute right-0 top-0 h-full w-[92%] sm:w-[420px] bg-white shadow-xl grid grid-rows-[auto,auto,1fr,auto]">
+      <aside className="pointer-events-auto absolute right-0 top-0 h-full w-[92%] sm:w-[420px] bg-white shadow-xl grid grid-rows-[auto,auto,auto,1fr,auto]">
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-neutral-500">{items.length} item{items.length !== 1 ? "s" : ""}</span>
+            <span className="text-sm text-neutral-500">
+              {items.length} item{items.length !== 1 ? "s" : ""}
+            </span>
           </div>
-          <button aria-label="Close" onClick={closeCart}><X className="h-5 w-5" /></button>
+          <button aria-label="Close" onClick={closeCart}>
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         {/* Promo strip */}
@@ -71,41 +80,25 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
               <strong>FIRST20</strong> — 20% off on your first order (up to ₹100). Apply at checkout.
             </div>
           </div>
+        </div>
 
-          {/* Free shipping progress */}
-          <div className="mt-3">
-            <div className="flex items-center justify-between text-xs text-neutral-600">
-              {remaining > 0 ? (
-                <>
-                  <span>Spend {format(remaining)} more for free shipping.</span>
-                  <span>{pct}%</span>
-                </>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                  <Sparkles className="h-4 w-4" /> You’ve unlocked free shipping!
-                </span>
-              )}
-            </div>
-            <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-neutral-200">
-              <div
-                className="h-full bg-emerald-600 transition-all"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
+        {/* Free shipping progress — shared with PDP */}
+        <div className="px-4 pt-3">
+          <FreeShippingBar
+            subtotalMajor={subtotal}
+            thresholdMajor={FREE_SHIP_THRESHOLD_MAJOR} // ✅ shared constant
+            format={format}
+          />
         </div>
 
         {/* Items */}
         <div className="overflow-auto p-3 space-y-3">
           {items.length === 0 ? (
-            <div className="text-center py-10 text-sm text-slate-600">
-              Your cart is empty.
-            </div>
+            <div className="text-center py-10 text-sm text-slate-600">Your cart is empty.</div>
           ) : (
-            items.map(it => (
+            items.map((it) => (
               <div key={it.id} className="rounded-xl border border-slate-200 p-3 flex gap-3">
                 <div className="h-16 w-16 rounded-lg bg-slate-100 shrink-0 overflow-hidden">
-                  {/* show thumbnail if present */}
                   {it.thumbnail ? (
                     <Image
                       src={it.thumbnail}
@@ -165,16 +158,10 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
             <div className="mt-2">
               <h4 className="mb-2 text-sm font-semibold text-neutral-700">You may also like</h4>
               <div className="grid grid-cols-2 gap-3">
-                {XSELL.map(xs => (
+                {XSELL.map((xs) => (
                   <div key={xs.id} className="rounded-xl border border-slate-200 p-2">
                     <div className="relative h-20 w-full overflow-hidden rounded-lg bg-slate-50">
-                      <Image
-                        src={xs.img}
-                        alt={xs.title}
-                        fill
-                        sizes="160px"
-                        className="object-cover"
-                      />
+                      <Image src={xs.img} alt={xs.title} fill sizes="160px" className="object-cover" />
                     </div>
                     <div className="mt-2 truncate text-xs font-medium">{xs.title}</div>
                     <div className="text-xs text-neutral-600">{format(xs.price)}</div>
@@ -192,24 +179,19 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
           )}
         </div>
 
-        {/* Totals + trust */}
+        {/* Totals + actions */}
         <div className="border-t p-4 space-y-3">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-slate-600">Subtotal</span><span className="font-semibold">{format(subtotal)}</span>
+            <span className="text-slate-600">Subtotal</span>
+            <span className="font-semibold">{format(subtotal)}</span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <span className="text-slate-600">Shipping</span>
             <span className="font-semibold">{shipping === 0 ? "Free" : format(shipping)}</span>
           </div>
           <div className="flex items-center justify-between text-base">
-            <span className="font-bold">Total</span><span className="font-extrabold">{format(total)}</span>
-          </div>
-
-          {/* Trust badges */}
-          <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] text-center text-neutral-600">
-            <div className="rounded-lg border p-2">DHA Approved</div>
-            <div className="rounded-lg border p-2">Fast Delivery</div>
-            <div className="rounded-lg border p-2">Secure Payments</div>
+            <span className="font-bold">Total</span>
+            <span className="font-extrabold">{format(total)}</span>
           </div>
 
           <div className="flex gap-2 pt-2">

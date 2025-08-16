@@ -7,8 +7,6 @@ import {
   Truck,
   RotateCcw,
   Headset,
-  Heart,
-  Share2,
   CreditCard,
   Store,
   Sparkles,
@@ -17,6 +15,8 @@ import {
 } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import PaymentBadges from "@/components/layout/shared/PaymentBadges";
+import FreeShippingBar from "@/components/layout/shared/FreeShippingBar";
+import { FREE_SHIP_THRESHOLD_MAJOR } from "@/config/store";
 
 type BuyBoxProps = {
   priceMajor: number;
@@ -30,12 +30,10 @@ type BuyBoxProps = {
   onAdd: () => void;
   onBuyNow?: () => void;
 
-  // moved wishlist/share to ImageGallery overlay
-  onWishlist?: () => void; // kept for backward compat (unused)
-  onShare?: () => void;    // kept for backward compat (unused)
+  /** ✅ NEW: pass cart subtotal in MAJOR units so PDP progress = cart + line */
+  baseSubtotalMajor?: number;
 
   membershipPriceMajor?: number;
-  freeShippingThresholdMajor?: number;
   etaText?: string;
   supportText?: string;
   returnText?: string;
@@ -56,8 +54,8 @@ export default function BuyBox({
   loading,
   onAdd,
   onBuyNow,
+  baseSubtotalMajor = 0, // default 0 if cart is empty/unknown
   membershipPriceMajor,
-  freeShippingThresholdMajor,
   etaText = "Instant delivery in 2–4h",
   supportText = "24/7 customer support",
   returnText = "Hassle-free 7-day returns",
@@ -74,17 +72,10 @@ export default function BuyBox({
     return Math.round(((mrpMajor - priceMajor) / mrpMajor) * 100);
   }, [hasDiscount, mrpMajor, priceMajor]);
 
-  const subtotal = priceMajor * Math.max(1, qty);
-
-  const freeShipProgress = useMemo(() => {
-    if (!freeShippingThresholdMajor) return null;
-    const pct = Math.max(
-      0,
-      Math.min(100, Math.round((subtotal / freeShippingThresholdMajor) * 100))
-    );
-    const remaining = Math.max(0, freeShippingThresholdMajor - subtotal);
-    return { pct, remaining };
-  }, [subtotal, freeShippingThresholdMajor]);
+  // this item’s subtotal (MAJOR)
+  const lineSubtotalMajor = priceMajor * Math.max(1, qty);
+  // ✅ progress subtotal = cart subtotal (MAJOR) + this item (MAJOR)
+  const progressSubtotalMajor = baseSubtotalMajor + lineSubtotalMajor;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
@@ -107,7 +98,7 @@ export default function BuyBox({
           <div className="text-3xl font-extrabold leading-none">
             {formatMoney(priceMajor, currency)}
           </div>
-          {hasDiscount && mrpMajor != null && (
+        {hasDiscount && mrpMajor != null && (
             <div className="mt-1 flex items-center gap-2">
               <span className="text-sm text-slate-500 line-through">
                 {formatMoney(mrpMajor, currency)}
@@ -128,7 +119,7 @@ export default function BuyBox({
             onClick={() => setQty(Math.max(1, qty - 1))}
             disabled={loading}
           >
-            <Minus className="h-4 w-4" />
+            <Plus className="h-4 w-4 rotate-45" />
           </button>
           <input
             inputMode="numeric"
@@ -153,24 +144,13 @@ export default function BuyBox({
         </div>
       </div>
 
-      {/* Free shipping progress (only show when meaningful) */}
-      {freeShipProgress && freeShipProgress.remaining > 0 && (
-        <div className="mt-4">
-          <div className="mb-1 flex items-center justify-between text-xs text-slate-600">
-            <span>
-              Spend {formatMoney(freeShipProgress.remaining, currency)} more for free shipping
-            </span>
-            <span>{freeShipProgress.pct}%</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full bg-emerald-500 transition-[width] duration-300"
-              style={{ width: `${freeShipProgress.pct}%` }}
-              aria-hidden
-            />
-          </div>
-        </div>
-      )}
+      {/* ✅ Shared Free Shipping Bar (cart + current line) */}
+      <FreeShippingBar
+        className="mt-4"
+        subtotalMajor={progressSubtotalMajor}
+        thresholdMajor={FREE_SHIP_THRESHOLD_MAJOR}
+        format={(n) => formatMoney(n, currency)}
+      />
 
       {/* Primary CTAs */}
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -192,7 +172,7 @@ export default function BuyBox({
         </button>
       </div>
 
-      {/* Compact perk chips (icons, auto-wrap) */}
+      {/* Compact perk chips */}
       <div className="mt-4 flex flex-wrap gap-2 text-xs">
         {etaText && (
           <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
@@ -227,7 +207,7 @@ export default function BuyBox({
         {perks}
       </div>
 
-      {/* Secondary row: (wishlist/share removed; shown on image overlay) */}
+      {/* Bottom row */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div />
         <div className="inline-flex items-center gap-1 text-xs text-emerald-700">
@@ -236,14 +216,13 @@ export default function BuyBox({
         </div>
       </div>
 
-      {/* Custom actions */}
       {extraActions && <div className="mt-3">{extraActions}</div>}
 
-      {showPaymentBadges ? (
+      {showPaymentBadges && (
         <div className="mt-4">
           <PaymentBadges />
         </div>
-      ) : null}
+      )}
     </div>
   );
 }
