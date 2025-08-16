@@ -29,7 +29,6 @@ export default async function ProductPage({ params }: PageProps) {
 
   const res = await fetch(url.toString(), { cache: "no-store" });
   if (!res.ok) return notFound();
-
   const { product } = (await res.json()) as { product: any };
   if (!product) return notFound();
 
@@ -47,34 +46,45 @@ export default async function ProductPage({ params }: PageProps) {
     );
   }
 
-
   return (
-    /**
-     * ✅ Use the same container as your header (perfect L/R alignment).
-     * ✅ Define a PDP height variable for large screens so both cards match.
-     *    Tweak the number to taste (e.g., 560–720px).
-     */
-    <section className="container mx-auto px-4 sm:px-6 py-6 lg:[--pdp-h:640px]">
-      {/* Breadcrumbs go here */}
+    <section className="container mx-auto px-4 sm:px-6 py-6">
       <Breadcrumbs title={product.title} />
 
-      {/* Two columns; stretch items so both cards take the same row height */}
-      <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-stretch">
+      {/* IMPORTANT: allow children to shrink/scroll */}
+      <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-start md:[&>*]:min-h-0">
+
         {/* Left: image card */}
-        <div className="rounded-2xl border bg-white p-4 shadow-sm lg:h-[var(--pdp-h)]">
-          <ImageGallery images={product.images ?? []} />
-
-        </div>
-
-        {/* Right: buy card */}
-        <div className="rounded-2xl border bg-white p-4 shadow-sm flex flex-col lg:h-[var(--pdp-h)]">
-          <div className="grow">
-            <PdpClient product={product} />
+        <div className="rounded-2xl border bg-white p-4 shadow-sm min-h-0">
+          <div
+            className="
+      h-[46vh]           /* phones: ~half screen */
+      min-h-[280px]
+      sm:h-[52vh]        /* tablets */
+      lg:h-[560px]       /* desktop: solid, reliable height */
+      lg:max-h-[calc(100dvh-var(--sticky-top,96px)-32px)]  /* but never exceed sticky column */
+    "
+          >
+            <ImageGallery images={product.images ?? []} />
           </div>
         </div>
+
+
+
+        {/* Right: sticky, scrollable column (no fixed height) */}
+        <aside
+          className={[
+            // desktop sticky like noon
+            "rounded-2xl border bg-white p-4 shadow-sm",
+            "flex flex-col min-h-0",              // let it shrink
+            "lg:sticky lg:top-[var(--sticky-top,96px)]", // adjust as your header height
+            "lg:max-h-[calc(100dvh-var(--sticky-top,96px)-24px)]", // 24px bottom gap
+            "lg:overflow-y-auto",                 // makes the whole column scroll
+          ].join(" ")}
+        >
+          <PdpClient product={product} />
+        </aside>
       </div>
 
-      {/* Dev JSON (optional) */}
       <details className="mt-6">
         <summary className="cursor-pointer text-sm font-medium">Show raw product JSON</summary>
         <pre className="mt-2 overflow-auto rounded bg-neutral-50 p-3 text-xs">
@@ -83,5 +93,4 @@ export default async function ProductPage({ params }: PageProps) {
       </details>
     </section>
   );
-
 }

@@ -1,4 +1,3 @@
-// src/app/components/products/BuyBox.tsx
 "use client";
 
 import { useMemo } from "react";
@@ -13,7 +12,6 @@ import {
   CreditCard,
   Store,
   Sparkles,
-  Info,
   Plus,
   Minus,
 } from "lucide-react";
@@ -21,37 +19,31 @@ import { formatMoney } from "@/lib/money";
 import PaymentBadges from "@/components/layout/shared/PaymentBadges";
 
 type BuyBoxProps = {
-  /** Major units (e.g. 220 for ₹220) */
   priceMajor: number;
-  /** Major units MRP (optional) */
   mrpMajor?: number;
   currency: string;
 
-  /** controlled by parent */
   qty: number;
   setQty: (n: number) => void;
 
   loading?: boolean;
   onAdd: () => void;
   onBuyNow?: () => void;
-  onWishlist?: () => void;
-  onShare?: () => void;
 
-  /** Optional UI bits */
-  membershipPriceMajor?: number;         // show a member ribbon
-  freeShippingThresholdMajor?: number;   // show progress bar if provided
-  etaText?: string;                      // e.g. "Instant delivery in 2–4h"
-  supportText?: string;                  // e.g. "24/7 customer support"
-  returnText?: string;                   // e.g. "Hassle-free 7-day returns"
-  codText?: string;                      // e.g. "Cash on delivery available"
-  emiText?: string;                      // e.g. "Pay in 4 interest-free payments"
-  pickupText?: string;                   // e.g. "Pickup at nearby stores"
-  perks?: React.ReactNode;               // extra bullet list from parent
+  // moved wishlist/share to ImageGallery overlay
+  onWishlist?: () => void; // kept for backward compat (unused)
+  onShare?: () => void;    // kept for backward compat (unused)
 
-  /** New: custom actions area (e.g., phone + WhatsApp) */
+  membershipPriceMajor?: number;
+  freeShippingThresholdMajor?: number;
+  etaText?: string;
+  supportText?: string;
+  returnText?: string;
+  codText?: string;
+  pickupText?: string;
+  perks?: React.ReactNode;
+
   extraActions?: React.ReactNode;
-
-  /** New: show/hide payment badges (default false) */
   showPaymentBadges?: boolean;
 };
 
@@ -64,15 +56,12 @@ export default function BuyBox({
   loading,
   onAdd,
   onBuyNow,
-  onWishlist,
-  onShare,
   membershipPriceMajor,
   freeShippingThresholdMajor,
   etaText = "Instant delivery in 2–4h",
   supportText = "24/7 customer support",
   returnText = "Hassle-free 7-day returns",
   codText = "Cash on delivery available",
-  emiText,
   pickupText,
   perks,
   extraActions,
@@ -164,8 +153,8 @@ export default function BuyBox({
         </div>
       </div>
 
-      {/* Free shipping progress */}
-      {freeShipProgress && (
+      {/* Free shipping progress (only show when meaningful) */}
+      {freeShipProgress && freeShipProgress.remaining > 0 && (
         <div className="mt-4">
           <div className="mb-1 flex items-center justify-between text-xs text-slate-600">
             <span>
@@ -203,62 +192,58 @@ export default function BuyBox({
         </button>
       </div>
 
-      {/* Benefits / Perks */}
-      <div className="mt-4 grid gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
-        {etaText && <Row icon={<Truck className="h-4 w-4" />} text={etaText} />}
-        {codText && <Row icon={<CreditCard className="h-4 w-4" />} text={codText} />}
-        {supportText && <Row icon={<Headset className="h-4 w-4" />} text={supportText} />}
-        {returnText && <Row icon={<RotateCcw className="h-4 w-4" />} text={returnText} />}
-        {emiText && <Row icon={<Info className="h-4 w-4" />} text={emiText} />}
-        {pickupText && <Row icon={<Store className="h-4 w-4" />} text={pickupText} />}
+      {/* Compact perk chips (icons, auto-wrap) */}
+      <div className="mt-4 flex flex-wrap gap-2 text-xs">
+        {etaText && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <Truck className="h-3.5 w-3.5" />
+            {etaText}
+          </span>
+        )}
+        {codText && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <CreditCard className="h-3.5 w-3.5" />
+            COD
+          </span>
+        )}
+        {supportText && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <Headset className="h-3.5 w-3.5" />
+            24/7
+          </span>
+        )}
+        {returnText && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <RotateCcw className="h-3.5 w-3.5" />
+            7-day return
+          </span>
+        )}
+        {pickupText && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <Store className="h-3.5 w-3.5" />
+            Pickup
+          </span>
+        )}
         {perks}
       </div>
 
-      {/* Secondary row: wishlist/share + trust */}
+      {/* Secondary row: (wishlist/share removed; shown on image overlay) */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button
-            className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50"
-            onClick={onWishlist}
-            title="Add to wishlist"
-          >
-            <Heart className="h-4 w-4" />
-            Wishlist
-          </button>
-          <button
-            className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50"
-            onClick={onShare}
-            title="Share"
-          >
-            <Share2 className="h-4 w-4" />
-            Share
-          </button>
-        </div>
-
+        <div />
         <div className="inline-flex items-center gap-1 text-xs text-emerald-700">
           <ShieldCheck className="h-4 w-4" />
           <span>Secure checkout</span>
         </div>
       </div>
 
-      {/* Custom actions (e.g., phone chip + WhatsApp) */}
+      {/* Custom actions */}
       {extraActions && <div className="mt-3">{extraActions}</div>}
 
-      {/* Payment badges (optional) */}
       {showPaymentBadges ? (
         <div className="mt-4">
           <PaymentBadges />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function Row({ icon, text }: { icon: React.ReactNode; text: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-2">
-      <span className="mt-0.5 text-slate-600">{icon}</span>
-      <span>{text}</span>
     </div>
   );
 }
