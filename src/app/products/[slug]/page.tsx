@@ -61,7 +61,10 @@ export default async function ProductPage({ params }: PageProps) {
               lg:max-h-[calc(100dvh-var(--sticky-top,96px)-32px)]
             "
           >
-            <ImageGallery images={product.images ?? []} />
+            <ImageGallery
+              images={product.images}
+              slug={product.handle || product.slug}
+            />
           </div>
         </div>
 
