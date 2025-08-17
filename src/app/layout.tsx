@@ -17,7 +17,7 @@ import CartSheet from "@/components/layout/cart/CartSheet"; // mount drawer glob
 
 // ✅ Correct path for shadcn toaster in your repo
 import { Toaster } from "@/components/ui/toaster";
-
+import StickyWhatsApp from "./components/layout/layout/StickyWhatsApp";
 const manrope = Manrope({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
@@ -67,6 +67,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </CartProvider>
           </AuthModalProvider>
         </AuthProvider>
+         {/* Floating WhatsApp button */}
+        <StickyWhatsApp />
       </body>
     </html>
   );

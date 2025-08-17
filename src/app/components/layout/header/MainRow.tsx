@@ -32,9 +32,9 @@ export default function MainRow() {
 
           {/* Actions */}
           <div className="ml-auto flex items-center gap-3 md:gap-4 flex-wrap md:flex-nowrap">
-            <span className="shrink-0">
+            {/* <span className="shrink-0">
               <WhatsAppButton compact />
-            </span>
+            </span> */}
 
             <Link
               href="/wishlist"
