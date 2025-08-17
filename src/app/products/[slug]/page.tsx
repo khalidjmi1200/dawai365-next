@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { fetchDefaultRegionId } from "@/lib/medusa";
 import PdpClient from "./PdpClient";
 import ImageGallery from "@/components/products/ImageGallery";
+import ProductDetailsSection from "@/components/products/ProductDetailsSection";
 
 export const dynamic = "force-dynamic";
 
@@ -46,12 +47,15 @@ export default async function ProductPage({ params }: PageProps) {
   }
 
   return (
-    <section className="container mx-auto px-4 sm:px-6 py-6">
+    <section
+      className="container mx-auto px-4 sm:px-6 py-6"
+      style={{ ["--sticky-top" as any]: "96px" }}
+    >
       <Breadcrumbs title={product.title} />
 
-      {/* Grid; allow children to shrink/scroll */}
+      {/* 2-column PDP grid */}
       <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-start md:[&>*]:min-h-0">
-        {/* Left: image card with a reliable, capped height */}
+        {/* Left: gallery card */}
         <div className="rounded-2xl border bg-white p-4 shadow-sm min-h-0">
           <div
             className="
@@ -68,7 +72,7 @@ export default async function ProductPage({ params }: PageProps) {
           </div>
         </div>
 
-        {/* Right: sticky, scrollable column like noon.com */}
+        {/* Right: sticky buy column */}
         <aside
           className={[
             "rounded-2xl border bg-white p-4 shadow-sm",
@@ -81,6 +85,70 @@ export default async function ProductPage({ params }: PageProps) {
           <PdpClient product={product} />
         </aside>
       </div>
+
+      {/* Full-width details BELOW the grid */}
+
+      <ProductDetailsSection
+        description={product.description}
+        highlights={product.highlights?.length ? product.highlights : [
+          "Fast relief for fever and mild-to-moderate pain",
+          "Gentle on stomach when used as directed",
+          "Standard strength 500 mg tablets",
+          "Trusted OTC analgesic; licensed pharmacy",
+        ]}
+
+        // NEW: show all tabs (fill from product when available)
+        benefits={[
+          "Reduces fever and relieves headache, toothache, and muscle aches",
+          "Non-drowsy when used as directed",
+          "Suitable for most adults and older children",
+        ]}
+        suitableFor={[
+          "Fever and mild-to-moderate pain",
+          "Adults and children as directed by a physician",
+          "Those who cannot take NSAIDs (as advised by a doctor)",
+        ]}
+        directions={product.directions ?? "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."}
+        composition={
+          product.composition?.length ? product.composition : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]
+        }
+        warnings={
+          product.warnings?.length ? product.warnings : [
+            "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
+            "Consult a doctor if you have liver disease or drink alcohol regularly.",
+            "Keep out of reach of children.",
+          ]
+        }
+        sideEffects={
+          product.side_effects?.length ? product.side_effects : [
+            "Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur.",
+          ]
+        }
+        interactions={
+          product.interactions?.length ? product.interactions : [
+            "Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines.",
+          ]
+        }
+        storage={product.storage ?? "Store below 25°C in a dry place. Keep the blister in the outer carton to protect from light."}
+
+        // Specs: tailor to Paracetamol (avoid SPF/cream leftovers)
+        specs={{
+          "Product Name": product.title,
+          Type: product.type ?? "Tablet",
+          Strength: "500 mg",
+          "Pack Size": (product.options?.find(o => o.title === "Pack Size")?.values || []).join(" / "),
+          SKU: product.variants?.[0]?.sku,
+          Origin: product.origin_country?.toUpperCase(),
+          "RX Required": product.rx_required === true ? "Yes" : "No",
+        }}
+
+        // Optional: legal
+        disclaimer={null}
+      />
+
+
+      {/* Reviews anchor (for the rating link) */}
+      <div id="reviews" className="mt-2" />
 
       {/* Dev JSON (optional) */}
       <details className="mt-6">
