@@ -87,65 +87,65 @@ export default async function ProductPage({ params }: PageProps) {
       </div>
 
       {/* Full-width details BELOW the grid */}
+      <div className="mt-4 md:mt-5 lg:mt-6">
+        <ProductDetailsSection
+          description={product.description}
+          highlights={product.highlights?.length ? product.highlights : [
+            "Fast relief for fever and mild-to-moderate pain",
+            "Gentle on stomach when used as directed",
+            "Standard strength 500 mg tablets",
+            "Trusted OTC analgesic; licensed pharmacy",
+          ]}
 
-      <ProductDetailsSection
-        description={product.description}
-        highlights={product.highlights?.length ? product.highlights : [
-          "Fast relief for fever and mild-to-moderate pain",
-          "Gentle on stomach when used as directed",
-          "Standard strength 500 mg tablets",
-          "Trusted OTC analgesic; licensed pharmacy",
-        ]}
+          // NEW: show all tabs (fill from product when available)
+          benefits={[
+            "Reduces fever and relieves headache, toothache, and muscle aches",
+            "Non-drowsy when used as directed",
+            "Suitable for most adults and older children",
+          ]}
+          suitableFor={[
+            "Fever and mild-to-moderate pain",
+            "Adults and children as directed by a physician",
+            "Those who cannot take NSAIDs (as advised by a doctor)",
+          ]}
+          directions={product.directions ?? "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."}
+          composition={
+            product.composition?.length ? product.composition : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]
+          }
+          warnings={
+            product.warnings?.length ? product.warnings : [
+              "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
+              "Consult a doctor if you have liver disease or drink alcohol regularly.",
+              "Keep out of reach of children.",
+            ]
+          }
+          sideEffects={
+            product.side_effects?.length ? product.side_effects : [
+              "Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur.",
+            ]
+          }
+          interactions={
+            product.interactions?.length ? product.interactions : [
+              "Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines.",
+            ]
+          }
+          storage={product.storage ?? "Store below 25°C in a dry place. Keep the blister in the outer carton to protect from light."}
 
-        // NEW: show all tabs (fill from product when available)
-        benefits={[
-          "Reduces fever and relieves headache, toothache, and muscle aches",
-          "Non-drowsy when used as directed",
-          "Suitable for most adults and older children",
-        ]}
-        suitableFor={[
-          "Fever and mild-to-moderate pain",
-          "Adults and children as directed by a physician",
-          "Those who cannot take NSAIDs (as advised by a doctor)",
-        ]}
-        directions={product.directions ?? "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."}
-        composition={
-          product.composition?.length ? product.composition : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]
-        }
-        warnings={
-          product.warnings?.length ? product.warnings : [
-            "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
-            "Consult a doctor if you have liver disease or drink alcohol regularly.",
-            "Keep out of reach of children.",
-          ]
-        }
-        sideEffects={
-          product.side_effects?.length ? product.side_effects : [
-            "Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur.",
-          ]
-        }
-        interactions={
-          product.interactions?.length ? product.interactions : [
-            "Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines.",
-          ]
-        }
-        storage={product.storage ?? "Store below 25°C in a dry place. Keep the blister in the outer carton to protect from light."}
+          // Specs: tailor to Paracetamol (avoid SPF/cream leftovers)
+          specs={{
+            "Product Name": product.title,
+            Type: product.type ?? "Tablet",
+            Strength: "500 mg",
+            "Pack Size": (product.options?.find(o => o.title === "Pack Size")?.values || []).join(" / "),
+            SKU: product.variants?.[0]?.sku,
+            Origin: product.origin_country?.toUpperCase(),
+            "RX Required": product.rx_required === true ? "Yes" : "No",
+          }}
 
-        // Specs: tailor to Paracetamol (avoid SPF/cream leftovers)
-        specs={{
-          "Product Name": product.title,
-          Type: product.type ?? "Tablet",
-          Strength: "500 mg",
-          "Pack Size": (product.options?.find(o => o.title === "Pack Size")?.values || []).join(" / "),
-          SKU: product.variants?.[0]?.sku,
-          Origin: product.origin_country?.toUpperCase(),
-          "RX Required": product.rx_required === true ? "Yes" : "No",
-        }}
-
-        // Optional: legal
-        disclaimer={null}
-      />
-
+          // Optional: legal
+          disclaimer={null}
+        />
+      </div>
 
       {/* Reviews anchor (for the rating link) */}
       <div id="reviews" className="mt-2" />

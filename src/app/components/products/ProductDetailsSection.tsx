@@ -21,8 +21,7 @@ type Props = {
     interactions?: string[];
     storage?: string | null;
 
-    specs?: Record<string, string | number | null | undefined>; // Brand, Size, SPF, SKU…
-
+    specs?: Record<string, string | number | null | undefined>;
     disclaimer?: string | null;
     className?: string;
 };
@@ -35,15 +34,16 @@ export default function ProductDetailsSection(props: Props) {
     } = props;
 
     return (
-        <section className={["space-y-6", className].join(" ")}>
+        <section className={["space-y-5", className].join(" ")}>
             {highlights && highlights.length > 0 && (
-                <div className="rounded-2xl border bg-white p-4 shadow-sm">
+                <div className="rounded-2xl border bg-white p-5 sm:p-6 shadow-sm">
                     <h2 className="text-base font-semibold mb-2">Highlights</h2>
                     <Highlights items={highlights} />
                 </div>
             )}
 
-            <div className="rounded-2xl border bg-white p-4 sm:p-5 shadow-sm min-h-[320px]">
+            {/* ⬇️ No more big min-height */}
+            <div className="rounded-2xl border bg-white p-5 sm:p-6 shadow-sm">
                 <DetailsTabs
                     description={description}
                     benefits={benefits}

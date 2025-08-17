@@ -1,12 +1,11 @@
 // src/app/components/products/DetailsTabs.tsx
 "use client";
-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Props = {
   description?: string | null;
-  benefits?: string[];         // bullets
-  suitableFor?: string[];      // chips
+  benefits?: string[];
+  suitableFor?: string[];
   directions?: string | null;
   composition?: { api: string; strength?: string | null }[];
   warnings?: string[];
@@ -17,22 +16,22 @@ type Props = {
 };
 
 function SectionList({ items }: { items?: string[] }) {
-  if (!items || items.length === 0) return null;
+  if (!items?.length) return null;
   return (
-    <ul className="list-disc pl-5 space-y-1 text-sm text-slate-700">
+    <ul className="list-disc pl-5 space-y-1 text-[13px] leading-6 text-slate-700">
       {items.map((t, i) => <li key={i}>{t}</li>)}
     </ul>
   );
 }
 
 function Chips({ items }: { items?: string[] }) {
-  if (!items || items.length === 0) return null;
+  if (!items?.length) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((t, i) => (
         <span
           key={i}
-          className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700"
+          className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[12px] font-medium text-slate-700"
         >
           {t}
         </span>
@@ -55,42 +54,38 @@ export default function DetailsTabs({
 }: Props) {
   const has = {
     overview: !!(description && description.trim()),
-    benefits: !!(benefits && benefits.length),
-    suitable: !!(suitableFor && suitableFor.length),
+    benefits: !!benefits?.length,
+    suitable: !!suitableFor?.length,
     directions: !!(directions && directions.trim()),
-    composition: !!(composition && composition.length),
-    warnings: !!(warnings && warnings.length),
-    sideEffects: !!(sideEffects && sideEffects.length),
-    interactions: !!(interactions && interactions.length),
+    composition: !!composition?.length,
+    warnings: !!warnings?.length,
+    sideEffects: !!sideEffects?.length,
+    interactions: !!interactions?.length,
     storage: !!(storage && storage.trim()),
   };
 
-  // If only Overview exists, keep it simple
-  const anyExtra =
-    has.benefits || has.suitable || has.directions || has.composition ||
-    has.warnings || has.sideEffects || has.interactions || has.storage;
-
-  if (!has.overview && !anyExtra) return null;
+  if (!Object.values(has).some(Boolean)) return null;
 
   return (
     <div className={className}>
+      {/* compact, left-aligned tabs */}
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="flex w-full flex-wrap gap-2 justify-start">
-          {has.overview && <TabsTrigger value="overview">Overview</TabsTrigger>}
-          {has.benefits && <TabsTrigger value="benefits">Benefits</TabsTrigger>}
-          {has.suitable && <TabsTrigger value="suitable">Suitable For</TabsTrigger>}
-          {has.directions && <TabsTrigger value="directions">How to use</TabsTrigger>}
-          {has.composition && <TabsTrigger value="composition">Ingredients</TabsTrigger>}
-          {has.warnings && <TabsTrigger value="warnings">Warnings</TabsTrigger>}
-          {has.sideEffects && <TabsTrigger value="sideEffects">Side effects</TabsTrigger>}
-          {has.interactions && <TabsTrigger value="interactions">Interactions</TabsTrigger>}
-          {has.storage && <TabsTrigger value="storage">Storage</TabsTrigger>}
+        <TabsList className="flex w-full flex-wrap justify-start gap-2">
+          {has.overview && <TabsTrigger className="px-3 py-1.5 text-sm" value="overview">Overview</TabsTrigger>}
+          {has.benefits && <TabsTrigger className="px-3 py-1.5 text-sm" value="benefits">Benefits</TabsTrigger>}
+          {has.suitable && <TabsTrigger className="px-3 py-1.5 text-sm" value="suitable">Suitable For</TabsTrigger>}
+          {has.directions && <TabsTrigger className="px-3 py-1.5 text-sm" value="directions">How to use</TabsTrigger>}
+          {has.composition && <TabsTrigger className="px-3 py-1.5 text-sm" value="composition">Ingredients</TabsTrigger>}
+          {has.warnings && <TabsTrigger className="px-3 py-1.5 text-sm" value="warnings">Warnings</TabsTrigger>}
+          {has.sideEffects && <TabsTrigger className="px-3 py-1.5 text-sm" value="sideEffects">Side effects</TabsTrigger>}
+          {has.interactions && <TabsTrigger className="px-3 py-1.5 text-sm" value="interactions">Interactions</TabsTrigger>}
+          {has.storage && <TabsTrigger className="px-3 py-1.5 text-sm" value="storage">Storage</TabsTrigger>}
         </TabsList>
 
         {has.overview && (
           <TabsContent value="overview" className="mt-4">
-            <h2 className="text-base font-semibold mb-2">Product Overview</h2>
-            <div className="prose prose-slate max-w-none text-sm leading-6 [&_p]:my-2">
+            <h2 className="text-sm font-semibold mb-1.5">Product Overview</h2>
+            <div className="prose prose-slate max-w-none text-[13px] leading-6 [&_p]:my-2">
               <p>{description}</p>
             </div>
           </TabsContent>
@@ -98,33 +93,31 @@ export default function DetailsTabs({
 
         {has.benefits && (
           <TabsContent value="benefits" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">Benefits</h3>
+            <h3 className="text-sm font-semibold mb-1.5">Benefits</h3>
             <SectionList items={benefits} />
           </TabsContent>
         )}
 
         {has.suitable && (
           <TabsContent value="suitable" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">Suitable For</h3>
+            <h3 className="text-sm font-semibold mb-1.5">Suitable For</h3>
             <Chips items={suitableFor} />
           </TabsContent>
         )}
 
         {has.directions && (
           <TabsContent value="directions" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">How to use</h3>
-            <p className="text-sm text-slate-700 whitespace-pre-line">{directions}</p>
+            <h3 className="text-sm font-semibold mb-1.5">How to use</h3>
+            <p className="text-[13px] leading-6 text-slate-700 whitespace-pre-line">{directions}</p>
           </TabsContent>
         )}
 
         {has.composition && (
           <TabsContent value="composition" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">Ingredients</h3>
-            <ul className="list-disc pl-5 space-y-1 text-sm text-slate-700">
+            <h3 className="text-sm font-semibold mb-1.5">Ingredients</h3>
+            <ul className="list-disc pl-5 space-y-1 text-[13px] leading-6 text-slate-700">
               {composition!.map((c, i) => (
-                <li key={i}>
-                  {c.api}{c.strength ? ` — ${c.strength}` : ""}
-                </li>
+                <li key={i}>{c.api}{c.strength ? ` — ${c.strength}` : ""}</li>
               ))}
             </ul>
           </TabsContent>
@@ -132,29 +125,29 @@ export default function DetailsTabs({
 
         {has.warnings && (
           <TabsContent value="warnings" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">Warnings & Precautions</h3>
+            <h3 className="text-sm font-semibold mb-1.5">Warnings & Precautions</h3>
             <SectionList items={warnings} />
           </TabsContent>
         )}
 
         {has.sideEffects && (
           <TabsContent value="sideEffects" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">Possible Side Effects</h3>
+            <h3 className="text-sm font-semibold mb-1.5">Possible Side Effects</h3>
             <SectionList items={sideEffects} />
           </TabsContent>
         )}
 
         {has.interactions && (
           <TabsContent value="interactions" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">Drug Interactions</h3>
+            <h3 className="text-sm font-semibold mb-1.5">Drug Interactions</h3>
             <SectionList items={interactions} />
           </TabsContent>
         )}
 
         {has.storage && (
           <TabsContent value="storage" className="mt-4">
-            <h3 className="text-sm font-semibold mb-2">Storage</h3>
-            <p className="text-sm text-slate-700">{storage}</p>
+            <h3 className="text-sm font-semibold mb-1.5">Storage</h3>
+            <p className="text-[13px] leading-6 text-slate-700">{storage}</p>
           </TabsContent>
         )}
       </Tabs>
