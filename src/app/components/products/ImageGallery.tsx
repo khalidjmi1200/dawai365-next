@@ -2,10 +2,16 @@
 "use client";
 
 import Image from "next/image";
-import { Heart, Share2 } from "lucide-react";
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
+import { Heart, Share2, Loader2, Check } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useWishlist } from "@/hooks/use-wishlist";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 type Img = { url: string; alt?: string | null };
 
@@ -41,6 +47,7 @@ export default function ImageGallery({ images, slug, variantId, customerId }: Pr
           sizes="(min-width:1024px) 560px, 100vw"
           priority
         />
+
         <OverlayActions slug={slug} variantId={variantId} customerId={customerId} />
       </div>
 
@@ -57,7 +64,7 @@ export default function ImageGallery({ images, slug, variantId, customerId }: Pr
                   if (e.key === "Enter" || e.key === " ") setActive(idx);
                 }}
                 className={[
-                  "relative aspect-square w-16 flex-shrink-0 overflow-hidden rounded-md border outline-offset-2",
+                  "relative aspect-square w-16 flex-shrink-0 overflow-hidden rounded-md border outline-offset-2 transition",
                   selected
                     ? "ring-2 ring-emerald-600 border-transparent"
                     : "border-slate-200 hover:border-slate-300",
@@ -93,40 +100,87 @@ const OverlayActions = memo(function OverlayActions({
   customerId?: string;
 }) {
   return (
-    <div
-      className="absolute right-3 top-3 flex flex-col gap-2 transform-gpu will-change-transform"
-      style={{ backfaceVisibility: "hidden" }}
-    >
-      <WishlistButton slug={slug} />
-      <ShareButton slug={slug} variantId={variantId} customerId={customerId} />
-    </div>
+    <TooltipProvider delayDuration={150}>
+      <div
+        className="absolute right-3 top-3 flex flex-col gap-2 transform-gpu will-change-transform"
+        style={{ backfaceVisibility: "hidden" }}
+      >
+        <WishlistButton slug={slug} />
+        <ShareButton slug={slug} variantId={variantId} customerId={customerId} />
+      </div>
+    </TooltipProvider>
   );
 });
 
+/* ---------------------- Base circular icon button ---------------------- */
+
+function IconCircle({
+  children,
+  active,
+  loading,
+  label,
+  onClick,
+  disabled,
+}: {
+  children: React.ReactNode;
+  active?: boolean;
+  loading?: boolean;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={disabled || loading}
+          aria-label={label}
+          aria-pressed={!!active}
+          aria-busy={!!loading}
+          className={[
+            "relative grid h-10 w-10 place-items-center rounded-full transition",
+            "border shadow-sm", // base
+            active
+              // ✅ Always red when active. No white bg classes here.
+              ? "bg-rose-600 text-white border-rose-600 hover:bg-rose-600 focus-visible:ring-rose-600"
+              // Inactive gets the translucent white/backdrop look
+              : "bg-white/70 text-slate-700 border-slate-200 hover:bg-white backdrop-blur supports-[backdrop-filter]:bg-white/60 focus-visible:ring-emerald-600",
+            disabled || loading ? "opacity-75 cursor-not-allowed" : "",
+            "focus-visible:outline-none focus-visible:ring-2",
+          ].join(" ")}
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : children}
+          {active && (
+            <span className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-rose-300/40 animate-[ping_0.9s_ease-out_1]" />
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="left" className="text-xs">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 /* ---------------------- Wishlist ---------------------- */
 
-/* ---------------------- Wishlist (inline bubble) ---------------------- */
-
 const WishlistButton = memo(function WishlistButton({ slug }: { slug?: string }) {
-  const { toast } = useToast(); // keep for errors only
+  const { toast } = useToast(); // errors only
   const { ready, loading, isSaved, toggle } = useWishlist();
 
-  // Resolve slug from URL if not passed
   const resolvedSlug =
     slug ||
     (typeof window !== "undefined"
       ? window.location.pathname.split("/").filter(Boolean).pop() ?? undefined
       : undefined);
 
-  const active = resolvedSlug ? (ready ? isSaved(resolvedSlug) : false) : false;
+  // Avoid white→red flash: stay neutral until ready
+  const isActive = resolvedSlug ? (ready ? isSaved(resolvedSlug) : false) : false;
 
   const [busy, setBusy] = useState(false);
-  const [bubbleText, setBubbleText] = useState<string | null>(null);
-
-  const showBubble = useCallback((text: string) => {
-    setBubbleText(text);
-    window.setTimeout(() => setBubbleText(null), 1500);
-  }, []);
+  const [justChanged, setJustChanged] = useState<"added" | "removed" | null>(null);
 
   const onClick = useCallback(async () => {
     if (!resolvedSlug || busy) return;
@@ -135,10 +189,9 @@ const WishlistButton = memo(function WishlistButton({ slug }: { slug?: string })
 
     try {
       await toggle(resolvedSlug);
-      // Inline feedback near the button (no corner toast)
-      showBubble(wasActive ? "Removed from wishlist" : "Saved to wishlist");
+      setJustChanged(wasActive ? "removed" : "added");
+      window.setTimeout(() => setJustChanged(null), 1200);
     } catch (e) {
-      // Only errors use the global toaster
       toast({
         title: "Wishlist error",
         description: e instanceof Error ? e.message : "Please try again.",
@@ -147,46 +200,42 @@ const WishlistButton = memo(function WishlistButton({ slug }: { slug?: string })
     } finally {
       setBusy(false);
     }
-  }, [resolvedSlug, busy, isSaved, toggle, toast, showBubble]);
+  }, [resolvedSlug, busy, isSaved, toggle, toast]);
 
-  const disabled = !resolvedSlug || busy || loading;
+  const label = isActive ? "Remove from wishlist" : "Add to wishlist";
 
   return (
     <div className="relative">
-      <button
+      <IconCircle
+        active={isActive}
+        loading={!ready || loading || busy}
+        label={label}
         onClick={onClick}
-        disabled={disabled}
-        className={[
-          "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition",
-          active
-            ? "bg-rose-600 text-white hover:bg-rose-700"
-            : "bg-rose-500 text-white hover:bg-rose-600",
-          disabled ? "opacity-80 cursor-not-allowed" : "",
-        ].join(" ")}
-        title={active ? "Remove from wishlist" : "Add to wishlist"}
-        aria-label={active ? "Remove from wishlist" : "Add to wishlist"}
-        aria-pressed={!!active}
-        aria-busy={busy}
       >
-        <Heart className="h-4 w-4" {...(active ? { fill: "currentColor" } : {})} />
-        <span className="whitespace-nowrap">
-          {busy ? "Updating…" : active ? "Wishlisted" : "Wishlist"}
-        </span>
-      </button>
+        {isActive ? (
+          <Heart className="h-4 w-4" fill="currentColor" />
+        ) : (
+          <Heart className="h-4 w-4" />
+        )}
+      </IconCircle>
 
-      {/* Inline success bubble (left of button) */}
-      {bubbleText && (
+      {justChanged && (
         <div
           className="
-            pointer-events-none
-            absolute right-full top-1/2 -translate-y-1/2 mr-2
-            rounded-md bg-neutral-900/90 text-white text-xs px-2 py-1 shadow-lg whitespace-nowrap
-            transform-gpu
+            pointer-events-none absolute right-full top-1/2 -translate-y-1/2 mr-2
+            rounded-md bg-neutral-900/90 text-white text-[11px] px-2 py-1 shadow-lg whitespace-nowrap
+            transition
           "
           role="status"
           aria-live="polite"
         >
-          {bubbleText}
+          {justChanged === "added" ? (
+            <span className="inline-flex items-center gap-1">
+              <Check className="h-3.5 w-3.5" /> Saved
+            </span>
+          ) : (
+            "Removed"
+          )}
         </div>
       )}
     </div>
@@ -211,7 +260,7 @@ function ShareButton({
 
   const showInline = useCallback(() => {
     setCopiedInline(true);
-    setTimeout(() => setCopiedInline(false), 1500);
+    setTimeout(() => setCopiedInline(false), 1200);
   }, []);
 
   const onShare = useCallback(async () => {
@@ -233,19 +282,13 @@ function ShareButton({
       const { url } = (await res.json()) as { url?: string };
       if (!url) throw new Error("No share URL returned");
 
-      try {
-        if (navigator.share) {
-          await navigator.share({ title: document.title, url });
-          toast({ title: "Shared", description: "Thanks for spreading the word!" });
-          return;
-        }
-        throw new Error("Web Share not available");
-      } catch {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(url);
-          showInline();
-          return;
-        }
+      if (navigator.share) {
+        await navigator.share({ title: document.title, url });
+        toast({ title: "Shared", description: "Thanks for spreading the word!" });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        showInline();
+      } else {
         window.open(url, "_blank", "noopener,noreferrer");
         toast({ title: "Opened share link", description: "A new tab was opened with your link." });
       }
@@ -263,30 +306,15 @@ function ShareButton({
 
   return (
     <div className="relative">
-      <button
-        onClick={onShare}
-        disabled={busy}
-        className={[
-          "inline-flex items-center gap-1 rounded-full text-white px-3 py-1.5 text-xs font-medium shadow-sm",
-          busy ? "bg-sky-300 cursor-not-allowed" : "bg-sky-500 hover:bg-sky-600",
-        ].join(" ")}
-        title={busy ? "Creating link..." : "Share"}
-        aria-label="Share"
-        aria-busy={busy}
-      >
+      <IconCircle label="Share" loading={busy} onClick={onShare}>
         <Share2 className="h-4 w-4" />
-        <span className="inline-block w-[76px] text-left">
-          {busy ? "Generating…" : "Share"}
-        </span>
-      </button>
+      </IconCircle>
 
       {copiedInline && (
         <div
           className="
-            pointer-events-none
-            absolute right-full top-1/2 -translate-y-1/2 mr-2
-            rounded-md bg-neutral-900/90 text-white text-xs px-2 py-1 shadow-lg whitespace-nowrap
-            transform-gpu
+            pointer-events-none absolute right-full top-1/2 -translate-y-1/2 mr-2
+            rounded-md bg-neutral-900/90 text-white text-[11px] px-2 py-1 shadow-lg whitespace-nowrap
           "
           role="status"
           aria-live="polite"
