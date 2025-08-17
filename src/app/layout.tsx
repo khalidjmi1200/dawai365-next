@@ -16,6 +16,10 @@ import { CartProvider } from "@/contexts/cart-context";
 import CartSheet from "@/components/layout/cart/CartSheet";
 import { Toaster } from "@/components/ui/toaster";
 
+import NextDynamic from "next/dynamic";
+
+import AnalyticsClient from "@/components/analytics/AnalyticsClient";
+
 import OrganizationJsonLd from "@/components/seo/OrganizationJsonLd";
 
 export const metadata: Metadata = {
@@ -54,6 +58,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <CategoriesProvider initialData={product_categories}>
                 <div className="flex min-h-screen flex-col">
                   <Header />
+                  <AnalyticsClient />
+
                   <main className="flex-1">{children}</main>
                   <Footer />
                   <Toaster />
