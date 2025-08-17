@@ -1,10 +1,11 @@
-// src/app/products/[slug]/page.tsx
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { fetchDefaultRegionId } from "@/lib/medusa";
 import PdpClient from "./PdpClient";
 import ImageGallery from "@/components/products/ImageGallery";
 import ProductDetailsSection from "@/components/products/ProductDetailsSection";
+import ReviewsSection from "@/components/products/ReviewsSection";
+import ProductJsonLd from "./ProductJsonLd";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,9 @@ export default async function ProductPage({ params }: PageProps) {
     >
       <Breadcrumbs title={product.title} />
 
+      {/* SEO JSON-LD */}
+      <ProductJsonLd product={product} />
+
       {/* 2-column PDP grid */}
       <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-start md:[&>*]:min-h-0">
         {/* Left: gallery card */}
@@ -86,18 +90,24 @@ export default async function ProductPage({ params }: PageProps) {
         </aside>
       </div>
 
-      {/* Full-width details BELOW the grid */}
-      <div className="mt-4 md:mt-5 lg:mt-6">
-        <ProductDetailsSection
-          description={product.description}
-          highlights={product.highlights?.length ? product.highlights : [
-            "Fast relief for fever and mild-to-moderate pain",
-            "Gentle on stomach when used as directed",
-            "Standard strength 500 mg tablets",
-            "Trusted OTC analgesic; licensed pharmacy",
-          ]}
+      {/* soft divider for visual separation */}
+      <div className="mt-6 h-px bg-slate-200/70 rounded-full" />
 
-          // NEW: show all tabs (fill from product when available)
+      {/* Full-width details BELOW the grid */}
+      <div className="mt-8 md:mt-10 lg:mt-12">
+        <ProductDetailsSection
+          className="scroll-mt-24"
+          description={product.description}
+          highlights={
+            product.highlights?.length
+              ? product.highlights
+              : [
+                  "Fast relief for fever and mild-to-moderate pain",
+                  "Gentle on stomach when used as directed",
+                  "Standard strength 500 mg tablets",
+                  "Trusted OTC analgesic; licensed pharmacy",
+                ]
+          }
           benefits={[
             "Reduces fever and relieves headache, toothache, and muscle aches",
             "Non-drowsy when used as directed",
@@ -108,47 +118,63 @@ export default async function ProductPage({ params }: PageProps) {
             "Adults and children as directed by a physician",
             "Those who cannot take NSAIDs (as advised by a doctor)",
           ]}
-          directions={product.directions ?? "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."}
+          directions={
+            product.directions ??
+            "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."
+          }
           composition={
-            product.composition?.length ? product.composition : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]
+            product.composition?.length
+              ? product.composition
+              : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]
           }
           warnings={
-            product.warnings?.length ? product.warnings : [
-              "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
-              "Consult a doctor if you have liver disease or drink alcohol regularly.",
-              "Keep out of reach of children.",
-            ]
+            product.warnings?.length
+              ? product.warnings
+              : [
+                  "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
+                  "Consult a doctor if you have liver disease or drink alcohol regularly.",
+                  "Keep out of reach of children.",
+                ]
           }
           sideEffects={
-            product.side_effects?.length ? product.side_effects : [
-              "Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur.",
-            ]
+            product.side_effects?.length
+              ? product.side_effects
+              : [
+                  "Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur.",
+                ]
           }
           interactions={
-            product.interactions?.length ? product.interactions : [
-              "Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines.",
-            ]
+            product.interactions?.length
+              ? product.interactions
+              : [
+                  "Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines.",
+                ]
           }
-          storage={product.storage ?? "Store below 25°C in a dry place. Keep the blister in the outer carton to protect from light."}
-
-          // Specs: tailor to Paracetamol (avoid SPF/cream leftovers)
+          storage={
+            product.storage ??
+            "Store below 25°C in a dry place. Keep the blister in the outer carton to protect from light."
+          }
           specs={{
             "Product Name": product.title,
             Type: product.type ?? "Tablet",
             Strength: "500 mg",
-            "Pack Size": (product.options?.find(o => o.title === "Pack Size")?.values || []).join(" / "),
+            "Pack Size":
+              (
+                product.options?.find((o: any) => o.title === "Pack Size")
+                  ?.values || []
+              ).join(" / "),
             SKU: product.variants?.[0]?.sku,
             Origin: product.origin_country?.toUpperCase(),
             "RX Required": product.rx_required === true ? "Yes" : "No",
           }}
-
-          // Optional: legal
           disclaimer={null}
         />
       </div>
 
       {/* Reviews anchor (for the rating link) */}
-      <div id="reviews" className="mt-2" />
+      <div className="mt-8">
+        <ReviewsSection rating={product.rating} />
+      </div>
 
       {/* Dev JSON (optional) */}
       <details className="mt-6">

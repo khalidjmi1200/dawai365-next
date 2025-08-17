@@ -13,6 +13,8 @@ type Props = {
   interactions?: string[];
   storage?: string | null;
   className?: string;
+  /** Make the tabs row stick while scrolling long content (desktop-friendly) */
+  stickyHeader?: boolean;
 };
 
 function SectionList({ items }: { items?: string[] }) {
@@ -51,6 +53,7 @@ export default function DetailsTabs({
   interactions,
   storage,
   className,
+  stickyHeader = true,
 }: Props) {
   const has = {
     overview: !!(description && description.trim()),
@@ -68,19 +71,35 @@ export default function DetailsTabs({
 
   return (
     <div className={className}>
-      {/* compact, left-aligned tabs */}
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="flex w-full flex-wrap justify-start gap-2">
-          {has.overview && <TabsTrigger className="px-3 py-1.5 text-sm" value="overview">Overview</TabsTrigger>}
-          {has.benefits && <TabsTrigger className="px-3 py-1.5 text-sm" value="benefits">Benefits</TabsTrigger>}
-          {has.suitable && <TabsTrigger className="px-3 py-1.5 text-sm" value="suitable">Suitable For</TabsTrigger>}
-          {has.directions && <TabsTrigger className="px-3 py-1.5 text-sm" value="directions">How to use</TabsTrigger>}
-          {has.composition && <TabsTrigger className="px-3 py-1.5 text-sm" value="composition">Ingredients</TabsTrigger>}
-          {has.warnings && <TabsTrigger className="px-3 py-1.5 text-sm" value="warnings">Warnings</TabsTrigger>}
-          {has.sideEffects && <TabsTrigger className="px-3 py-1.5 text-sm" value="sideEffects">Side effects</TabsTrigger>}
-          {has.interactions && <TabsTrigger className="px-3 py-1.5 text-sm" value="interactions">Interactions</TabsTrigger>}
-          {has.storage && <TabsTrigger className="px-3 py-1.5 text-sm" value="storage">Storage</TabsTrigger>}
-        </TabsList>
+        {/* Tabs row — compact, left-aligned; optionally sticky */}
+        {stickyHeader ? (
+          <div className="sticky top-[calc(var(--sticky-top,96px)+8px)] z-10 rounded-xl border border-slate-200 bg-white/80 p-1 backdrop-blur supports-[backdrop-filter]:bg-white/60">
+            <TabsList className="flex w-full flex-wrap justify-start gap-2">
+              {has.overview && <TabsTrigger className="px-3 py-1.5 text-sm" value="overview">Overview</TabsTrigger>}
+              {has.benefits && <TabsTrigger className="px-3 py-1.5 text-sm" value="benefits">Benefits</TabsTrigger>}
+              {has.suitable && <TabsTrigger className="px-3 py-1.5 text-sm" value="suitable">Suitable For</TabsTrigger>}
+              {has.directions && <TabsTrigger className="px-3 py-1.5 text-sm" value="directions">How to use</TabsTrigger>}
+              {has.composition && <TabsTrigger className="px-3 py-1.5 text-sm" value="composition">Ingredients</TabsTrigger>}
+              {has.warnings && <TabsTrigger className="px-3 py-1.5 text-sm" value="warnings">Warnings</TabsTrigger>}
+              {has.sideEffects && <TabsTrigger className="px-3 py-1.5 text-sm" value="sideEffects">Side effects</TabsTrigger>}
+              {has.interactions && <TabsTrigger className="px-3 py-1.5 text-sm" value="interactions">Interactions</TabsTrigger>}
+              {has.storage && <TabsTrigger className="px-3 py-1.5 text-sm" value="storage">Storage</TabsTrigger>}
+            </TabsList>
+          </div>
+        ) : (
+          <TabsList className="flex w-full flex-wrap justify-start gap-2">
+            {has.overview && <TabsTrigger className="px-3 py-1.5 text-sm" value="overview">Overview</TabsTrigger>}
+            {has.benefits && <TabsTrigger className="px-3 py-1.5 text-sm" value="benefits">Benefits</TabsTrigger>}
+            {has.suitable && <TabsTrigger className="px-3 py-1.5 text-sm" value="suitable">Suitable For</TabsTrigger>}
+            {has.directions && <TabsTrigger className="px-3 py-1.5 text-sm" value="directions">How to use</TabsTrigger>}
+            {has.composition && <TabsTrigger className="px-3 py-1.5 text-sm" value="composition">Ingredients</TabsTrigger>}
+            {has.warnings && <TabsTrigger className="px-3 py-1.5 text-sm" value="warnings">Warnings</TabsTrigger>}
+            {has.sideEffects && <TabsTrigger className="px-3 py-1.5 text-sm" value="sideEffects">Side effects</TabsTrigger>}
+            {has.interactions && <TabsTrigger className="px-3 py-1.5 text-sm" value="interactions">Interactions</TabsTrigger>}
+            {has.storage && <TabsTrigger className="px-3 py-1.5 text-sm" value="storage">Storage</TabsTrigger>}
+          </TabsList>
+        )}
 
         {has.overview && (
           <TabsContent value="overview" className="mt-4">
