@@ -6,6 +6,7 @@ import ImageGallery from "@/components/products/ImageGallery";
 import ProductDetailsSection from "@/components/products/ProductDetailsSection";
 import ReviewsSection from "@/components/products/ReviewsSection";
 import ProductJsonLd from "./ProductJsonLd";
+import BreadcrumbJsonLd from "./BreadcrumbJsonLd";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,7 @@ export default async function ProductPage({ params }: PageProps) {
 
       {/* SEO JSON-LD */}
       <ProductJsonLd product={product} />
+      <BreadcrumbJsonLd title={product.title} slug={product.handle || product.slug} />
 
       {/* 2-column PDP grid */}
       <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-start md:[&>*]:min-h-0">

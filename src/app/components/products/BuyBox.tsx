@@ -2,16 +2,7 @@
 
 import { useMemo } from "react";
 import {
-  BadgePercent,
-  ShieldCheck,
-  Truck,
-  RotateCcw,
-  Headset,
-  CreditCard,
-  Store,
-  Sparkles,
-  Plus,
-  Minus,
+  BadgePercent, ShieldCheck, Truck, RotateCcw, Headset, CreditCard, Store, Sparkles, Plus,
 } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import PaymentBadges from "@/components/layout/shared/PaymentBadges";
@@ -27,10 +18,9 @@ type BuyBoxProps = {
   setQty: (n: number) => void;
 
   loading?: boolean;
-  onAdd: () => void;
+  onAdd?: () => void;
   onBuyNow?: () => void;
 
-  /** ✅ NEW: pass cart subtotal in MAJOR units so PDP progress = cart + line */
   baseSubtotalMajor?: number;
 
   membershipPriceMajor?: number;
@@ -43,6 +33,16 @@ type BuyBoxProps = {
 
   extraActions?: React.ReactNode;
   showPaymentBadges?: boolean;
+
+  /** NEW: state flags */
+  isPurchasable?: boolean;    // default true
+  rxRequired?: boolean;       // show Upload Prescription primary CTA
+  outOfStock?: boolean;       // show Notify Me primary CTA
+  onUploadRx?: () => void;
+  onNotifyMe?: () => void;
+
+  /** NEW: unit price hint e.g. "₹22.00 / tablet" */
+  unitPriceText?: string | null;
 };
 
 export default function BuyBox({
@@ -54,7 +54,7 @@ export default function BuyBox({
   loading,
   onAdd,
   onBuyNow,
-  baseSubtotalMajor = 0, // default 0 if cart is empty/unknown
+  baseSubtotalMajor = 0,
   membershipPriceMajor,
   etaText = "Instant delivery in 2–4h",
   supportText = "24/7 customer support",
@@ -64,6 +64,13 @@ export default function BuyBox({
   perks,
   extraActions,
   showPaymentBadges = false,
+
+  isPurchasable = true,
+  rxRequired = false,
+  outOfStock = false,
+  onUploadRx,
+  onNotifyMe,
+  unitPriceText,
 }: BuyBoxProps) {
   const hasDiscount = mrpMajor != null && mrpMajor > priceMajor;
 
@@ -72,10 +79,11 @@ export default function BuyBox({
     return Math.round(((mrpMajor - priceMajor) / mrpMajor) * 100);
   }, [hasDiscount, mrpMajor, priceMajor]);
 
-  // this item’s subtotal (MAJOR)
   const lineSubtotalMajor = priceMajor * Math.max(1, qty);
-  // ✅ progress subtotal = cart subtotal (MAJOR) + this item (MAJOR)
   const progressSubtotalMajor = baseSubtotalMajor + lineSubtotalMajor;
+
+  // decide CTA mode
+  const mode = outOfStock ? "oos" : rxRequired ? "rx" : isPurchasable ? "buy" : "disabled";
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
@@ -98,7 +106,10 @@ export default function BuyBox({
           <div className="text-3xl font-extrabold leading-none">
             {formatMoney(priceMajor, currency)}
           </div>
-        {hasDiscount && mrpMajor != null && (
+          {unitPriceText && (
+            <div className="mt-0.5 text-xs text-slate-600">{unitPriceText}</div>
+          )}
+          {hasDiscount && mrpMajor != null && (
             <div className="mt-1 flex items-center gap-2">
               <span className="text-sm text-slate-500 line-through">
                 {formatMoney(mrpMajor, currency)}
@@ -117,7 +128,7 @@ export default function BuyBox({
             className="h-9 w-9 grid place-items-center disabled:opacity-40"
             aria-label="Decrease quantity"
             onClick={() => setQty(Math.max(1, qty - 1))}
-            disabled={loading}
+            disabled={loading || mode !== "buy"}
           >
             <Plus className="h-4 w-4 rotate-45" />
           </button>
@@ -131,20 +142,19 @@ export default function BuyBox({
               setQty(Math.max(1, v));
             }}
             aria-label="Quantity"
-            disabled={loading}
+            disabled={loading || mode !== "buy"}
           />
           <button
             className="h-9 w-9 grid place-items-center disabled:opacity-40"
             aria-label="Increase quantity"
             onClick={() => setQty(qty + 1)}
-            disabled={loading}
+            disabled={loading || mode !== "buy"}
           >
             <Plus className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* ✅ Shared Free Shipping Bar (cart + current line) */}
       <FreeShippingBar
         className="mt-4"
         subtotalMajor={progressSubtotalMajor}
@@ -152,24 +162,81 @@ export default function BuyBox({
         format={(n) => formatMoney(n, currency)}
       />
 
-      {/* Primary CTAs */}
+      {/* Primary CTAs based on mode */}
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <button
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-          onClick={onAdd}
-          disabled={loading}
-          aria-live="polite"
-        >
-          {loading ? "Adding…" : "Add to cart"}
-        </button>
-        <button
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60"
-          onClick={onBuyNow}
-          disabled={loading || !onBuyNow}
-          title={onBuyNow ? "Buy now" : "Buy now unavailable"}
-        >
-          Buy now
-        </button>
+        {mode === "oos" && (
+          <>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800"
+              onClick={onNotifyMe}
+            >
+              Notify me
+            </button>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-500"
+              disabled
+              title="Out of stock"
+            >
+              Out of stock
+            </button>
+          </>
+        )}
+
+        {mode === "rx" && (
+          <>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
+              onClick={onUploadRx}
+            >
+              Upload prescription
+            </button>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-600"
+              title="Add to cart disabled for RX"
+              disabled
+            >
+              Add to cart
+            </button>
+          </>
+        )}
+
+        {mode === "buy" && (
+          <>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              onClick={onAdd}
+              disabled={loading}
+              aria-live="polite"
+            >
+              {loading ? "Adding…" : "Add to cart"}
+            </button>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60"
+              onClick={onBuyNow}
+              disabled={loading || !onBuyNow}
+              title={onBuyNow ? "Buy now" : "Buy now unavailable"}
+            >
+              Buy now
+            </button>
+          </>
+        )}
+
+        {mode === "disabled" && (
+          <>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl bg-slate-300 px-4 text-sm font-semibold text-white"
+              disabled
+            >
+              Unavailable
+            </button>
+            <button
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-600"
+              disabled
+            >
+              Buy now
+            </button>
+          </>
+        )}
       </div>
 
       {/* Compact perk chips */}
@@ -207,7 +274,6 @@ export default function BuyBox({
         {perks}
       </div>
 
-      {/* Bottom row */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div />
         <div className="inline-flex items-center gap-1 text-xs text-emerald-700">
@@ -217,12 +283,7 @@ export default function BuyBox({
       </div>
 
       {extraActions && <div className="mt-3">{extraActions}</div>}
-
-      {showPaymentBadges && (
-        <div className="mt-4">
-          <PaymentBadges />
-        </div>
-      )}
+      {showPaymentBadges && <div className="mt-4"><PaymentBadges /></div>}
     </div>
   );
 }
