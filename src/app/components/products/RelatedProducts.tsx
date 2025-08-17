@@ -1,4 +1,3 @@
-// src/components/products/RelatedProducts.tsx
 import Link from "next/link";
 import { headers } from "next/headers";
 import { toMajor } from "@/lib/money";
@@ -25,19 +24,27 @@ export default async function RelatedProducts({ product }: { product: Item }) {
     <section aria-label="Related products" className="relative">
       <h2 className="mb-3 text-base font-semibold">You may also like</h2>
 
-      {/* Horizontal scroll rail (flex, no wrap) */}
-      <div className="no-scrollbar overflow-x-auto">
+      {/* Edge fades */}
+      <div className="relative">
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-white to-transparent rounded-l-xl" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent rounded-r-xl" />
+
+        {/* Horizontal scroll rail */}
         <div
-          className="
-            flex gap-3 pb-1 snap-x snap-mandatory
-          "
-          style={{ overflowY: "hidden" }} // hard stop vertical scroll
+          className="no-scrollbar overflow-x-auto"
           role="list"
+          aria-roledescription="carousel"
           aria-label="Related products list"
+          tabIndex={0}
         >
-          {items.map((p) => (
-            <Card key={p.id} item={p} />
-          ))}
+          <div
+            className="flex gap-3 pb-1 snap-x snap-mandatory"
+            style={{ overflowY: "hidden" }} // hard stop vertical scroll
+          >
+            {items.map((p) => (
+              <Card key={p.id} item={p} />
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -105,9 +112,11 @@ function Card({ item }: { item: Item }) {
           loading="lazy"
         />
       </div>
+
       <div className="mt-2 min-h-[2.5rem]">
         <div className="line-clamp-2 text-sm font-medium text-slate-900">{item.title}</div>
       </div>
+
       {priceMajor != null && (
         <div className="mt-1 text-[13px] font-semibold">
           {new Intl.NumberFormat(undefined, {

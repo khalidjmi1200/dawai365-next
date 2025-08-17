@@ -1,4 +1,3 @@
-// src/app/products/[slug]/page.tsx
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { fetchDefaultRegionId } from "@/lib/medusa";
@@ -9,13 +8,13 @@ import ReviewsSection from "@/components/products/ReviewsSection";
 import ProductJsonLd from "./ProductJsonLd";
 import BreadcrumbJsonLd from "./BreadcrumbJsonLd";
 import RelatedProducts from "@/components/products/RelatedProducts";
+import RecentlyViewed from "@/components/products/RecentlyViewed";
+import RelatedProductsLazy from "@/components/products/RelatedProductsLazy";
 import { Suspense } from "react";
-
 
 export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ slug?: string }> };
-
 
 function RelatedSkeleton() {
   return (
@@ -69,10 +68,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
     (product.description || "").replace(/\s+/g, " ").slice(0, 180) ||
     "Buy online from Dawai365.";
 
-  // Absolute canonical + image URLs (safer for OG/Twitter)
-  const canonicalAbs = `${base}/products/${encodeURIComponent(handleOrSlug)}`;
+  const baseAbs = base.replace(/\/$/, "");
+  const canonicalAbs = `${baseAbs}/products/${encodeURIComponent(handleOrSlug)}`;
   const imagesAbs = (product.images || [])
-    .map((i: any) => (i?.url ? new URL(i.url, base).toString() : null))
+    .map((i: any) => (i?.url ? new URL(i.url, baseAbs).toString() : null))
     .filter(Boolean) as string[];
 
   return {
@@ -80,7 +79,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
     description,
     alternates: { canonical: canonicalAbs },
     openGraph: {
-      // ✅ Next's Metadata API supports types like "website", "article", etc.—NOT "product"
       type: "website",
       url: canonicalAbs,
       title,
@@ -257,12 +255,22 @@ export default async function ProductPage({ params }: PageProps) {
         <ReviewsSection rating={product.rating} />
       </div>
 
-
-      <div className="mt-8 md:mt-10">
+      {/* Related rail (horizontal scroll) */}
+      {/* <div className="mt-8 md:mt-10">
         <Suspense fallback={<RelatedSkeleton />}>
           <RelatedProducts product={product} />
         </Suspense>
+      </div> */}
+
+      <div className="mt-8 md:mt-10">
+        <RelatedProductsLazy product={{ id: product.id, collection: product.collection, tags: product.tags }} />
       </div>
+
+
+      <div className="mt-8 md:mt-10">
+        <RecentlyViewed excludeId={product.id} />
+      </div>
+
       {/* Dev JSON (optional) */}
       <details className="mt-6">
         <summary className="cursor-pointer text-sm font-medium">Show raw product JSON</summary>
@@ -270,7 +278,6 @@ export default async function ProductPage({ params }: PageProps) {
           {JSON.stringify(product, null, 2)}
         </pre>
       </details>
-
     </section>
   );
 }

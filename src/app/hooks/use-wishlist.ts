@@ -1,69 +1,41 @@
+// src/hooks/use-wishlist.ts
 "use client";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+const KEY = "wishlist:v1";
 
 export function useWishlist() {
-  const [items, setItems] = useState<string[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [ids, setIds] = useState<string[]>([]);
+  const readyRef = useRef(false);
 
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const res = await fetch("/api/account/wishlist", { cache: "no-store" });
-        const json = (await res.json()) as { items?: string[] };
-        if (alive) setItems(json.items ?? []);
-      } catch {
-        if (alive) setItems([]);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const isSaved = useCallback(
-    (slug?: string) => (!!slug && !!items?.includes(slug)),
-    [items]
-  );
-
-  const add = useCallback(async (slug: string) => {
-    setLoading(true);
     try {
-      const res = await fetch("/api/account/wishlist", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug }),
-      });
-      const json = (await res.json()) as { items?: string[] };
-      setItems(json.items ?? []);
-      return true;
+      const raw = localStorage.getItem(KEY);
+      setIds(raw ? JSON.parse(raw) : []);
+    } catch {
+      setIds([]);
     } finally {
       setLoading(false);
+      readyRef.current = true;
     }
   }, []);
 
-  const remove = useCallback(async (slug: string) => {
-    setLoading(true);
+  useEffect(() => {
+    if (!readyRef.current) return;
     try {
-      const res = await fetch(`/api/account/wishlist/${encodeURIComponent(slug)}`, {
-        method: "DELETE",
-      });
-      const json = (await res.json()) as { items?: string[] };
-      setItems(json.items ?? []);
-      return true;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      localStorage.setItem(KEY, JSON.stringify(ids));
+    } catch {}
+  }, [ids]);
 
-  const toggle = useCallback(
-    async (slug: string) => (isSaved(slug) ? remove(slug) : add(slug)),
-    [isSaved, add, remove]
-  );
+  const isSaved = useMemo(() => {
+    const set = new Set(ids);
+    return (id: string) => set.has(id);
+  }, [ids]);
 
-  return useMemo(
-    () => ({ items: items ?? [], ready: items !== null, loading, isSaved, add, remove, toggle }),
-    [items, loading, isSaved, add, remove, toggle]
-  );
+  async function toggle(id: string) {
+    setIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  return { ready: !loading, loading, items: ids, isSaved, toggle };
 }
