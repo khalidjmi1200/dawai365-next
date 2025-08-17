@@ -18,6 +18,7 @@ export type UIProduct = {
   collection: { id: string; title: string } | null;
   hs_code: string | null;
   origin_country: string | null;
+  slug : string  | null;
 
   images: UIImage[];
   options: UIOption[];

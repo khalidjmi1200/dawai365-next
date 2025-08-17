@@ -1,10 +1,10 @@
-import Link from "next/link";
+// src/components/products/RelatedProducts.tsx
 import { headers } from "next/headers";
-import { toMajor } from "@/lib/money";
+import RelatedRailClient from "@/components/products/RelatedRailClient";
 
 type Img = { url: string; alt?: string | null };
 type Variant = { price: number | null; currency_code: string | null; mrp?: number | null };
-type Item = {
+export type RelatedItem = {
   id: string;
   title: string;
   handle?: string;
@@ -16,42 +16,19 @@ type Item = {
   tags?: string[];
 };
 
-export default async function RelatedProducts({ product }: { product: Item }) {
+export default async function RelatedProducts({ product }: { product: RelatedItem }) {
   const items = await getRelated(product);
   if (!items.length) return null;
 
   return (
     <section aria-label="Related products" className="relative">
       <h2 className="mb-3 text-base font-semibold">You may also like</h2>
-
-      {/* Edge fades */}
-      <div className="relative">
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-white to-transparent rounded-l-xl" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent rounded-r-xl" />
-
-        {/* Horizontal scroll rail */}
-        <div
-          className="no-scrollbar overflow-x-auto"
-          role="list"
-          aria-roledescription="carousel"
-          aria-label="Related products list"
-          tabIndex={0}
-        >
-          <div
-            className="flex gap-3 pb-1 snap-x snap-mandatory"
-            style={{ overflowY: "hidden" }} // hard stop vertical scroll
-          >
-            {items.map((p) => (
-              <Card key={p.id} item={p} />
-            ))}
-          </div>
-        </div>
-      </div>
+      <RelatedRailClient items={items} />
     </section>
   );
 }
 
-async function getRelated(product: Item): Promise<Item[]> {
+async function getRelated(product: RelatedItem): Promise<RelatedItem[]> {
   try {
     const base = await getBaseUrl();
     const url = new URL("/api/search/products", base);
@@ -66,10 +43,9 @@ async function getRelated(product: Item): Promise<Item[]> {
     const res = await fetch(url.toString(), { cache: "no-store" });
     if (!res.ok) throw new Error(`search ${res.status}`);
 
-    const data = (await res.json()) as { products?: Item[] };
+    const data = (await res.json()) as { products?: RelatedItem[] };
     let items = (data.products || []).filter((p) => p.id !== product.id);
 
-    // Dedupe + trim
     const seen = new Set<string>();
     items = items.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).slice(0, 12);
 
@@ -86,51 +62,8 @@ async function getBaseUrl() {
   return `${proto}://${host}`;
 }
 
-function Card({ item }: { item: Item }) {
-  const href = `/products/${encodeURIComponent(item.handle || item.slug || item.id)}`;
-  const img = item.images?.[0]?.url || item.thumbnail || "/placeholder.svg";
-  const v = item.variants?.[0];
-  const priceMajor = typeof v?.price === "number" ? toMajor(v.price) : null;
-  const currency = (v?.currency_code || "INR").toUpperCase();
-
-  return (
-    <Link
-      href={href}
-      role="listitem"
-      className="
-        snap-start shrink-0
-        w-[220px] sm:w-[240px] lg:w-[260px]
-        rounded-xl border bg-white p-3 shadow-sm hover:shadow-md transition
-      "
-    >
-      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-neutral-100">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={img}
-          alt={item.title}
-          className="h-full w-full object-contain transition"
-          loading="lazy"
-        />
-      </div>
-
-      <div className="mt-2 min-h-[2.5rem]">
-        <div className="line-clamp-2 text-sm font-medium text-slate-900">{item.title}</div>
-      </div>
-
-      {priceMajor != null && (
-        <div className="mt-1 text-[13px] font-semibold">
-          {new Intl.NumberFormat(undefined, {
-            style: "currency",
-            currency,
-          }).format(priceMajor)}
-        </div>
-      )}
-    </Link>
-  );
-}
-
 /* ---------------- Dummy fallback ---------------- */
-function dummyProducts(): Item[] {
+function dummyProducts(): RelatedItem[] {
   const INR = "INR";
   return [
     { id: "dummy-1", title: "Digital Thermometer", handle: "digital-thermometer", images: [{ url: "/placeholder.svg" }], variants: [{ price: 24900, currency_code: INR }] },

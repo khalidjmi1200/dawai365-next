@@ -1,31 +1,29 @@
+// src/components/ui/toaster.tsx
 "use client";
 
-import { useToast } from "@/components/ui/use-toast";  // ✅ correct path
-import {
-  Toast,
-  ToastClose,
-  ToastDescription,
-  ToastProvider,
-  ToastTitle,
-  ToastViewport,
-} from "@/components/ui/toast";
+import * as ToastUI from "@/components/ui/toast";
+import { useToast } from "@/components/ui/use-toast";
 
 export function Toaster() {
   const { toasts } = useToast();
 
   return (
-    <ToastProvider>
+    <ToastUI.ToastProvider>
       {toasts.map(({ id, title, description, action, ...props }) => (
-        <Toast key={id} {...props}>
+        <ToastUI.Toast key={id} {...props}>
           <div className="grid gap-1">
-            {title && <ToastTitle>{title}</ToastTitle>}
-            {description && <ToastDescription>{description}</ToastDescription>}
+            {title && <ToastUI.ToastTitle>{title}</ToastUI.ToastTitle>}
+            {description && (
+              <ToastUI.ToastDescription>{description}</ToastUI.ToastDescription>
+            )}
           </div>
           {action}
-          <ToastClose />
-        </Toast>
+          <ToastUI.ToastClose />
+        </ToastUI.Toast>
       ))}
-      <ToastViewport />
-    </ToastProvider>
+      <ToastUI.ToastViewport />
+    </ToastUI.ToastProvider>
   );
 }
+
+export default Toaster;

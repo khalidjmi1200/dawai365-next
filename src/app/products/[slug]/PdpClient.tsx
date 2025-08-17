@@ -1,7 +1,7 @@
 // src/app/products/[slug]/PdpClient.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { UIProduct, UIVariant } from "@/types/product";
 import { useCart } from "@/contexts/cart-context";
 import { toMajor } from "@/lib/money";
@@ -90,6 +90,38 @@ export default function PdpClient({ product }: Props) {
           priceMajor / packQty
         )} / tablet`
       : null;
+
+  // === Analytics: view item (once) ===
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (viewedRef.current) return;
+    viewedRef.current = true;
+
+    const first = product.variants?.[0];
+    const firstPriceMajor = typeof first?.price === "number" ? toMajor(first.price) : undefined;
+
+    track("view_item", {
+      item_id: product.handle || product.slug || product.id,
+      item_name: product.title,
+      price: firstPriceMajor,
+      currency: (first?.currency_code || "INR").toUpperCase(),
+    });
+  }, [product]);
+
+  // === Analytics: variant selection (skip first render) ===
+  const prevVariantId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!selectedVariant?.id) return;
+    if (prevVariantId.current && prevVariantId.current !== selectedVariant.id) {
+      track("select_variant", {
+        item_id: product.handle || product.slug || product.id,
+        variant_id: selectedVariant.id,
+        price: priceMajor,
+        currency,
+      });
+    }
+    prevVariantId.current = selectedVariant.id;
+  }, [selectedVariant?.id, product, priceMajor, currency]);
 
   // Shared tracked add-to-cart
   async function onAddTracked() {

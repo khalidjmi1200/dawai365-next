@@ -4,14 +4,16 @@
 import Image from "next/image";
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Heart, Share2, Loader2, Check } from "lucide-react";
-import { useToast } from "@/components/ui/use-toast";
+import { Toaster } from "@/components/ui/toaster";
 import { useWishlist } from "@/hooks/use-wishlist";
+import { useToast } from "../ui/use-toast";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { track } from "@/lib/analytics";
 
 type Img = { url: string; alt?: string | null };
 
@@ -36,6 +38,21 @@ export default function ImageGallery({ images, slug, variantId, customerId }: Pr
   const [active, setActive] = useState(0);
   const main = imgs[active] ?? { url: "/placeholder.svg", alt: "Product image" };
 
+  function onSelectThumb(idx: number) {
+    setActive(idx);
+    // lightweight signal for image selection in the gallery
+    track("select_media", {
+      index: idx,
+      total: imgs.length,
+      item_id:
+        slug ||
+        (typeof window !== "undefined"
+          ? window.location.pathname.split("/").filter(Boolean).pop()
+          : undefined),
+      media_type: "image",
+    });
+  }
+
   return (
     <div className="flex h-full w-full flex-col gap-3">
       <div className="relative flex-1 min-h-[220px] w-full overflow-hidden rounded-xl bg-neutral-50">
@@ -59,9 +76,9 @@ export default function ImageGallery({ images, slug, variantId, customerId }: Pr
               <button
                 key={im.url + idx}
                 type="button"
-                onClick={() => setActive(idx)}
+                onClick={() => onSelectThumb(idx)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") setActive(idx);
+                  if (e.key === "Enter" || e.key === " ") onSelectThumb(idx);
                 }}
                 className={[
                   "relative aspect-square w-16 flex-shrink-0 overflow-hidden rounded-md border outline-offset-2 transition",
@@ -141,11 +158,9 @@ function IconCircle({
           aria-busy={!!loading}
           className={[
             "relative grid h-10 w-10 place-items-center rounded-full transition",
-            "border shadow-sm", // base
+            "border shadow-sm",
             active
-              // ✅ Always red when active. No white bg classes here.
               ? "bg-rose-600 text-white border-rose-600 hover:bg-rose-600 focus-visible:ring-rose-600"
-              // Inactive gets the translucent white/backdrop look
               : "bg-white/70 text-slate-700 border-slate-200 hover:bg-white backdrop-blur supports-[backdrop-filter]:bg-white/60 focus-visible:ring-emerald-600",
             disabled || loading ? "opacity-75 cursor-not-allowed" : "",
             "focus-visible:outline-none focus-visible:ring-2",
@@ -190,6 +205,10 @@ const WishlistButton = memo(function WishlistButton({ slug }: { slug?: string })
     try {
       await toggle(resolvedSlug);
       setJustChanged(wasActive ? "removed" : "added");
+      track(wasActive ? "wishlist_remove" : "wishlist_add", {
+        item_id: resolvedSlug,
+        location: "gallery",
+      });
       window.setTimeout(() => setJustChanged(null), 1200);
     } catch (e) {
       toast({
@@ -284,12 +303,15 @@ function ShareButton({
 
       if (navigator.share) {
         await navigator.share({ title: document.title, url });
+        track("share", { item_id: inferredSlug, method: "web_share" });
         toast({ title: "Shared", description: "Thanks for spreading the word!" });
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
+        track("share", { item_id: inferredSlug, method: "copy_link" });
         showInline();
       } else {
         window.open(url, "_blank", "noopener,noreferrer");
+        track("share", { item_id: inferredSlug, method: "open_link" });
         toast({ title: "Opened share link", description: "A new tab was opened with your link." });
       }
     } catch (e) {
