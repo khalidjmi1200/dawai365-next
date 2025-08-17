@@ -28,11 +28,13 @@ async function writeList(list: string[]) {
   });
 }
 
+// 👇 params is a Promise in your setup — await it
 export async function DELETE(
   _req: Request,
-  { params }: { params: { slug: string } }
+  ctx: { params: Promise<{ slug: string }> }
 ) {
-  const slug = params.slug;
+  const { slug } = await ctx.params;
+
   if (!slug) {
     return NextResponse.json({ error: "slug required" }, { status: 400 });
   }

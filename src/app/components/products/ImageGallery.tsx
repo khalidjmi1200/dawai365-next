@@ -105,40 +105,40 @@ const OverlayActions = memo(function OverlayActions({
 
 /* ---------------------- Wishlist ---------------------- */
 
-/* ---------------------- Wishlist (fixed) ---------------------- */
+/* ---------------------- Wishlist (inline bubble) ---------------------- */
 
 const WishlistButton = memo(function WishlistButton({ slug }: { slug?: string }) {
-  const { toast } = useToast();
+  const { toast } = useToast(); // keep for errors only
   const { ready, loading, isSaved, toggle } = useWishlist();
 
-  // Infer slug from URL if not provided via props
+  // Resolve slug from URL if not passed
   const resolvedSlug =
     slug ||
     (typeof window !== "undefined"
       ? window.location.pathname.split("/").filter(Boolean).pop() ?? undefined
       : undefined);
 
-  // Compute active state (falls back to false until ready)
   const active = resolvedSlug ? (ready ? isSaved(resolvedSlug) : false) : false;
 
   const [busy, setBusy] = useState(false);
+  const [bubbleText, setBubbleText] = useState<string | null>(null);
+
+  const showBubble = useCallback((text: string) => {
+    setBubbleText(text);
+    window.setTimeout(() => setBubbleText(null), 1500);
+  }, []);
 
   const onClick = useCallback(async () => {
     if (!resolvedSlug || busy) return;
     setBusy(true);
-
-    // snapshot previous state for correct toast
     const wasActive = isSaved(resolvedSlug);
 
     try {
       await toggle(resolvedSlug);
-
-      if (wasActive) {
-        toast({ title: "Removed from wishlist" });
-      } else {
-        toast({ title: "Saved to wishlist" });
-      }
+      // Inline feedback near the button (no corner toast)
+      showBubble(wasActive ? "Removed from wishlist" : "Saved to wishlist");
     } catch (e) {
+      // Only errors use the global toaster
       toast({
         title: "Wishlist error",
         description: e instanceof Error ? e.message : "Please try again.",
@@ -147,32 +147,49 @@ const WishlistButton = memo(function WishlistButton({ slug }: { slug?: string })
     } finally {
       setBusy(false);
     }
-  }, [resolvedSlug, busy, isSaved, toggle, toast]);
+  }, [resolvedSlug, busy, isSaved, toggle, toast, showBubble]);
 
-  // Disable only if we truly have no slug or an action is in-flight
-  const disabled = !resolvedSlug || busy;
+  const disabled = !resolvedSlug || busy || loading;
 
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={[
-        "relative inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition",
-        active
-          ? "bg-rose-600 text-white hover:bg-rose-700"
-          : "bg-rose-500 text-white hover:bg-rose-600",
-        disabled ? "opacity-80 cursor-not-allowed" : "",
-      ].join(" ")}
-      title={active ? "Remove from wishlist" : "Add to wishlist"}
-      aria-label={active ? "Remove from wishlist" : "Add to wishlist"}
-      aria-pressed={!!active}
-      aria-busy={busy}
-    >
-      <Heart className="h-4 w-4" {...(active ? { fill: "currentColor" } : {})} />
-      <span className="whitespace-nowrap">
-        {busy ? "Updating…" : active ? "Wishlisted" : "Wishlist"}
-      </span>
-    </button>
+    <div className="relative">
+      <button
+        onClick={onClick}
+        disabled={disabled}
+        className={[
+          "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition",
+          active
+            ? "bg-rose-600 text-white hover:bg-rose-700"
+            : "bg-rose-500 text-white hover:bg-rose-600",
+          disabled ? "opacity-80 cursor-not-allowed" : "",
+        ].join(" ")}
+        title={active ? "Remove from wishlist" : "Add to wishlist"}
+        aria-label={active ? "Remove from wishlist" : "Add to wishlist"}
+        aria-pressed={!!active}
+        aria-busy={busy}
+      >
+        <Heart className="h-4 w-4" {...(active ? { fill: "currentColor" } : {})} />
+        <span className="whitespace-nowrap">
+          {busy ? "Updating…" : active ? "Wishlisted" : "Wishlist"}
+        </span>
+      </button>
+
+      {/* Inline success bubble (left of button) */}
+      {bubbleText && (
+        <div
+          className="
+            pointer-events-none
+            absolute right-full top-1/2 -translate-y-1/2 mr-2
+            rounded-md bg-neutral-900/90 text-white text-xs px-2 py-1 shadow-lg whitespace-nowrap
+            transform-gpu
+          "
+          role="status"
+          aria-live="polite"
+        >
+          {bubbleText}
+        </div>
+      )}
+    </div>
   );
 });
 
