@@ -1,7 +1,7 @@
 // src/app/products/[slug]/PdpClient.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { UIProduct, UIVariant } from "@/types/product";
 import { useCart } from "@/contexts/cart-context";
 import { toMajor } from "@/lib/money";
@@ -91,53 +91,17 @@ export default function PdpClient({ product }: Props) {
         )} / tablet`
       : null;
 
-  /* ---------- Analytics: view + recently viewed ---------- */
-  useEffect(() => {
-    if (!product?.id) return;
-    const v = selectedVariant;
-
-    // view_item event (fire once per mount or when variant first resolves)
-    track("view_item", {
-      item_id: v?.id ?? product.id,
-      item_name: product.title,
-      currency,
-      price: toMajor(v?.price ?? 0),
-      variant: v?.title ?? undefined,
-      sku: v?.sku ?? undefined,
-    });
-
-    // Save to Recently Viewed (localStorage)
-    try {
-      if (typeof window === "undefined") return;
-      const key = "recently_viewed_v1";
-      const existing: any[] = JSON.parse(localStorage.getItem(key) || "[]");
-      const entry = {
-        id: product.id,
-        title: product.title,
-        handle: (product as any).handle || (product as any).slug || product.id,
-        image: product.images?.[0]?.url || product.thumbnail || "/placeholder.svg",
-        price: typeof v?.price === "number" ? toMajor(v.price) : null,
-        currency: (v?.currency_code || "INR").toUpperCase(),
-      };
-      const deduped = [entry, ...existing.filter((e) => e.id !== entry.id)].slice(0, 20);
-      localStorage.setItem(key, JSON.stringify(deduped));
-    } catch {
-      // ignore
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product?.id, selectedVariant?.id]); // run when product/variant changes
-
-  async function onAdd() {
+  // Shared tracked add-to-cart
+  async function onAddTracked() {
     if (!selectedVariant || !isPurchasable) return;
     try {
       await add(selectedVariant.id, Math.max(1, qty));
-      // Analytics: add_to_cart
       track("add_to_cart", {
         item_id: selectedVariant.id,
         item_name: product.title,
         price: priceMajor,
-        quantity: qty,
         currency,
+        quantity: qty,
       });
     } catch {
       toast({ title: "Couldn’t add to cart", variant: "destructive" });
@@ -147,8 +111,11 @@ export default function PdpClient({ product }: Props) {
   async function onAddBundle(ids: string[]) {
     try {
       for (const id of ids) await add(id, 1);
+      track("add_bundle_to_cart", {
+        base_item_id: selectedVariant?.id ?? product.variants?.[0]?.id ?? product.id,
+        bundle_ids: ids,
+      });
       toast({ title: "Bundle added to cart" });
-      track("add_bundle_to_cart", { ids, base_item_id: selectedVariant?.id ?? product.id });
     } catch {
       toast({ title: "Couldn’t add bundle", variant: "destructive" });
     }
@@ -170,10 +137,6 @@ export default function PdpClient({ product }: Props) {
     toast({
       title: "We'll notify you",
       description: "You’ll get an alert when it’s back in stock.",
-    });
-    track("notify_me_submitted", {
-      item_id: selectedVariant?.id ?? product.id,
-      ...payload,
     });
   }
 
@@ -244,7 +207,7 @@ export default function PdpClient({ product }: Props) {
         </div>
       )}
 
-      {/* Buy Box */}
+      {/* Buy Box — progress bar uses CART subtotal (MAJOR) + current line */}
       <div id="buybox-root">
         <BuyBox
           priceMajor={priceMajor}
@@ -253,7 +216,7 @@ export default function PdpClient({ product }: Props) {
           qty={qty}
           setQty={setQty}
           loading={busy}
-          onAdd={onAdd}
+          onAdd={onAddTracked}
           onBuyNow={isPurchasable ? () => {} : undefined}
           baseSubtotalMajor={cartSubtotalMajor}
           membershipPriceMajor={priceMajor * 0.9}
@@ -262,7 +225,7 @@ export default function PdpClient({ product }: Props) {
           returnText="Hassle-free 7-day returns"
           supportText="24/7 customer support"
           pickupText="Pickup available at nearby stores"
-          // flags/handlers
+          // NEW flags/handlers
           isPurchasable={isPurchasable}
           rxRequired={rxRequired}
           outOfStock={outOfStock}
@@ -299,7 +262,7 @@ export default function PdpClient({ product }: Props) {
         onAddBundle={onAddBundle}
       />
 
-      {/* Sticky bottom CTA */}
+      {/* Sticky bottom CTA (appears after scrolling ~300px) */}
       <StickyCtaBar
         title={product.title}
         image={product.images?.[0]?.url || product.thumbnail || "/placeholder.svg"}
@@ -307,7 +270,7 @@ export default function PdpClient({ product }: Props) {
         currency={currency}
         qty={qty}
         setQty={setQty}
-        onAdd={onAdd}
+        onAdd={onAddTracked}
         onBuyNow={isPurchasable ? () => {} : undefined}
       />
     </div>
