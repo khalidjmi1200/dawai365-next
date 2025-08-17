@@ -8,10 +8,33 @@ import ProductDetailsSection from "@/components/products/ProductDetailsSection";
 import ReviewsSection from "@/components/products/ReviewsSection";
 import ProductJsonLd from "./ProductJsonLd";
 import BreadcrumbJsonLd from "./BreadcrumbJsonLd";
+import RelatedProducts from "@/components/products/RelatedProducts";
+import { Suspense } from "react";
+
 
 export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ slug?: string }> };
+
+
+function RelatedSkeleton() {
+  return (
+    <section className="mt-10">
+      <div className="mb-3 h-5 w-40 rounded bg-slate-200/60" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="rounded-xl border bg-white p-3 shadow-sm">
+            <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-neutral-100" />
+            <div className="mt-2 space-y-1">
+              <div className="h-4 w-3/4 rounded bg-slate-200/60" />
+              <div className="h-3 w-1/2 rounded bg-slate-200/60" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 async function getBaseUrl() {
   const h = await headers();
@@ -234,6 +257,12 @@ export default async function ProductPage({ params }: PageProps) {
         <ReviewsSection rating={product.rating} />
       </div>
 
+
+      <div className="mt-8 md:mt-10">
+        <Suspense fallback={<RelatedSkeleton />}>
+          <RelatedProducts product={product} />
+        </Suspense>
+      </div>
       {/* Dev JSON (optional) */}
       <details className="mt-6">
         <summary className="cursor-pointer text-sm font-medium">Show raw product JSON</summary>
@@ -241,6 +270,7 @@ export default async function ProductPage({ params }: PageProps) {
           {JSON.stringify(product, null, 2)}
         </pre>
       </details>
+
     </section>
   );
 }

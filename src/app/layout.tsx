@@ -7,19 +7,21 @@ import Header from "./components/layout/header";
 import Footer from "./components/layout/footer";
 import { fetchStoreJSON } from "./lib/medusa-server";
 import { CategoriesProvider, type Cat } from "./contexts/categories-context";
-
 import { AuthProvider } from "./contexts/auth-context";
 import { AuthModalProvider } from "./contexts/auth-modal";
 import AuthModal from "./components/auth/AuthModal";
 import AuthModalAutoOpen from "./components/auth/AuthModalAutoOpen";
 import { Manrope } from "next/font/google";
-
 import { CartProvider } from "@/contexts/cart-context";
 import CartSheet from "@/components/layout/cart/CartSheet";
 import { Toaster } from "@/components/ui/toaster";
 
-// ✅ Import the client component directly (no next/dynamic here)
-import WhatsAppFloating from "@/components/layout/shared/WhatsAppFloating";
+import OrganizationJsonLd from "@/components/seo/OrganizationJsonLd";
+
+export const metadata: Metadata = {
+  title: "Dawai365 – Online Medical Store",
+  description: "Licensed pharmacy. Genuine medicines, fast delivery.",
+};
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -27,11 +29,6 @@ const manrope = Manrope({
   variable: "--font-sans",
   display: "swap",
 });
-
-export const metadata: Metadata = {
-  title: "Dawai365 – Online Medical Store",
-  description: "Licensed pharmacy. Genuine medicines, fast delivery.",
-};
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { product_categories } = await fetchStoreJSON<{ product_categories: Cat[] }>(
@@ -42,10 +39,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Material Symbols */}
         <link
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:FILL,GRAD,opsz,wght@0,0,24,400&display=swap"
           rel="stylesheet"
         />
+        {/* Site-wide Org JSON-LD */}
+        <OrganizationJsonLd />
       </head>
       <body className={`${manrope.variable} font-sans antialiased text-neutral-900 bg-background h-full`}>
         <AuthProvider>
@@ -58,19 +58,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Footer />
                   <Toaster />
                 </div>
-
-                {/* Cart drawer lives here so it's available everywhere */}
                 <CartSheet />
               </CategoriesProvider>
-
-              {/* Global auth modal controls */}
               <AuthModal />
               <AuthModalAutoOpen />
             </CartProvider>
           </AuthModalProvider>
-
-          {/* ✅ Client-only floating WhatsApp button (its own file has "use client" and mount gating) */}
-          <WhatsAppFloating />
         </AuthProvider>
       </body>
     </html>

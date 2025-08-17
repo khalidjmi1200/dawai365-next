@@ -28,21 +28,38 @@ export default function StickyCtaBar({
   onBuyNow,
   showAfter = 300,
 }: Props) {
-  const [visible, setVisible] = useState(false);
+  // Show after scroll threshold
+  const [visibleAfterScroll, setVisibleAfterScroll] = useState(false);
+  // Hide when Buy Box is on screen
+  const [buyBoxInView, setBuyBoxInView] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > showAfter);
+    const onScroll = () => setVisibleAfterScroll(window.scrollY > showAfter);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [showAfter]);
 
+  useEffect(() => {
+    const el = document.getElementById("buybox-root"); // wrap <BuyBox> with this id
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => setBuyBoxInView(entry.isIntersecting),
+      { rootMargin: "0px 0px -20% 0px", threshold: 0 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const shouldShow = visibleAfterScroll && !buyBoxInView;
+
   return (
     <div
       className={[
         "fixed inset-x-0 bottom-0 z-40 transition-transform duration-200",
-        visible ? "translate-y-0" : "translate-y-full",
+        shouldShow ? "translate-y-0" : "translate-y-full",
       ].join(" ")}
+      aria-hidden={!shouldShow}
     >
       <div className="mx-auto max-w-6xl px-3 sm:px-6 pb-3">
         <div className="rounded-2xl border shadow-lg bg-white/90 backdrop-blur px-3 py-2 sm:px-4 sm:py-3">
