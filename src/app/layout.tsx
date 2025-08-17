@@ -1,5 +1,7 @@
+// src/app/layout.tsx
 import "./globals.css";
 import type { Metadata } from "next";
+export const dynamic = "force-dynamic";
 
 import Header from "./components/layout/header";
 import Footer from "./components/layout/footer";
@@ -13,11 +15,11 @@ import AuthModalAutoOpen from "./components/auth/AuthModalAutoOpen";
 import { Manrope } from "next/font/google";
 
 import { CartProvider } from "@/contexts/cart-context";
-import CartSheet from "@/components/layout/cart/CartSheet"; // mount drawer globally
-
-// ✅ Correct path for shadcn toaster in your repo
+import CartSheet from "@/components/layout/cart/CartSheet";
 import { Toaster } from "@/components/ui/toaster";
-import WhatsAppFab from "./components/layout/shared/WhatsAppFab";
+
+// ✅ Import the client component directly (no next/dynamic here)
+import WhatsAppFloating from "@/components/layout/shared/WhatsAppFloating";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -52,16 +54,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <CategoriesProvider initialData={product_categories}>
                 <div className="flex min-h-screen flex-col">
                   <Header />
-                          <WhatsAppFab bottom={24} right={20} />
-
                   <main className="flex-1">{children}</main>
                   <Footer />
-                  {/* ✅ Toaster mounted once, globally */}
                   <Toaster />
                 </div>
 
                 {/* Cart drawer lives here so it's available everywhere */}
-                <CartSheet /* nonBlocking={true} if you want click-through */ />
+                <CartSheet />
               </CategoriesProvider>
 
               {/* Global auth modal controls */}
@@ -69,8 +68,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <AuthModalAutoOpen />
             </CartProvider>
           </AuthModalProvider>
+
+          {/* ✅ Client-only floating WhatsApp button (its own file has "use client" and mount gating) */}
+          <WhatsAppFloating />
         </AuthProvider>
-         {/* Floating WhatsApp button */}
       </body>
     </html>
   );

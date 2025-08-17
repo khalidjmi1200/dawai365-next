@@ -1,3 +1,4 @@
+// src/app/products/[slug]/page.tsx
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { fetchDefaultRegionId } from "@/lib/medusa";
@@ -17,6 +18,61 @@ async function getBaseUrl() {
   const proto = h.get("x-forwarded-proto") ?? "http";
   const host = h.get("x-forwarded-host") ?? h.get("host");
   return `${proto}://${host}`;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug?: string }> }) {
+  const { slug } = await params;
+  if (!slug) return {};
+
+  async function _getBaseUrl() {
+    const h = await headers();
+    const proto = h.get("x-forwarded-proto") ?? "http";
+    const host = h.get("x-forwarded-host") ?? h.get("host");
+    return `${proto}://${host}`;
+  }
+
+  const base = process.env.NEXT_PUBLIC_BASE_URL || (await _getBaseUrl());
+  const url = new URL(`/api/products/${encodeURIComponent(slug)}`, base);
+  const res = await fetch(url.toString(), { cache: "no-store" });
+  if (!res.ok) return {};
+
+  const { product } = (await res.json()) as { product: any };
+  if (!product) return {};
+
+  const handleOrSlug = product.handle || product.slug || slug;
+  const title = `${product.title} | Dawai365`;
+  const description: string =
+    product.subtitle?.slice(0, 180) ||
+    (product.description || "").replace(/\s+/g, " ").slice(0, 180) ||
+    "Buy online from Dawai365.";
+
+  // Absolute canonical + image URLs (safer for OG/Twitter)
+  const canonicalAbs = `${base}/products/${encodeURIComponent(handleOrSlug)}`;
+  const imagesAbs = (product.images || [])
+    .map((i: any) => (i?.url ? new URL(i.url, base).toString() : null))
+    .filter(Boolean) as string[];
+
+  return {
+    title,
+    description,
+    alternates: { canonical: canonicalAbs },
+    openGraph: {
+      // ✅ Next's Metadata API supports types like "website", "article", etc.—NOT "product"
+      type: "website",
+      url: canonicalAbs,
+      title,
+      description,
+      images: imagesAbs.length
+        ? imagesAbs.map((u) => ({ url: u, width: 1200, height: 630, alt: product.title }))
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: imagesAbs.length ? imagesAbs[0] : undefined,
+    },
+  };
 }
 
 export default async function ProductPage({ params }: PageProps) {
@@ -104,11 +160,11 @@ export default async function ProductPage({ params }: PageProps) {
             product.highlights?.length
               ? product.highlights
               : [
-                  "Fast relief for fever and mild-to-moderate pain",
-                  "Gentle on stomach when used as directed",
-                  "Standard strength 500 mg tablets",
-                  "Trusted OTC analgesic; licensed pharmacy",
-                ]
+                "Fast relief for fever and mild-to-moderate pain",
+                "Gentle on stomach when used as directed",
+                "Standard strength 500 mg tablets",
+                "Trusted OTC analgesic; licensed pharmacy",
+              ]
           }
           benefits={[
             "Reduces fever and relieves headache, toothache, and muscle aches",
@@ -133,24 +189,24 @@ export default async function ProductPage({ params }: PageProps) {
             product.warnings?.length
               ? product.warnings
               : [
-                  "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
-                  "Consult a doctor if you have liver disease or drink alcohol regularly.",
-                  "Keep out of reach of children.",
-                ]
+                "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
+                "Consult a doctor if you have liver disease or drink alcohol regularly.",
+                "Keep out of reach of children.",
+              ]
           }
           sideEffects={
             product.side_effects?.length
               ? product.side_effects
               : [
-                  "Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur.",
-                ]
+                "Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur.",
+              ]
           }
           interactions={
             product.interactions?.length
               ? product.interactions
               : [
-                  "Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines.",
-                ]
+                "Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines.",
+              ]
           }
           storage={
             product.storage ??

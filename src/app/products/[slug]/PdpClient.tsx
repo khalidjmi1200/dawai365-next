@@ -1,4 +1,3 @@
-// src/app/products/[slug]/PdpClient.tsx
 "use client";
 
 import { useMemo, useState } from "react";
