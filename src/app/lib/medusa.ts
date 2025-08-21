@@ -168,3 +168,49 @@ export async function fetchStoreJSON<T>(
   if (!res.ok) throw new Error(`fetch ${path} failed: ${res.status}`)
   return (await res.json()) as T
 }
+
+
+// ----- Categories (STORE endpoints) -----
+export async function fetchCategoryByHandle(handle: string) {
+  try {
+    const { data } = await storeApi.get("/product-categories", {
+      params: { handle, limit: 1 },
+    });
+    const cat = Array.isArray(data?.product_categories) ? data.product_categories[0] : null;
+    return cat;
+  } catch (e) {
+    throw new Error(`fetchCategoryByHandle failed: ${errMsg(e)}`);
+  }
+}
+
+export async function fetchChildCategories(parentId: string, limit = 50) {
+  try {
+    const { data } = await storeApi.get("/product-categories", {
+      params: { parent_category_id: parentId, limit },
+    });
+    return data?.product_categories ?? [];
+  } catch (e) {
+    throw new Error(`fetchChildCategories failed: ${errMsg(e)}`);
+  }
+}
+
+export async function fetchProductsByCategoryIds(
+  categoryIds: string[],
+  regionId?: string,
+  limit = 24,
+  offset = 0
+) {
+  try {
+    const params: Record<string, any> = {
+      category_id: categoryIds,
+      limit,
+      offset,
+      fields: "*variants.calculated_price,images.url,thumbnail,handle,title",
+    };
+    if (regionId) params.region_id = regionId;
+    const { data } = await storeApi.get("/products", { params });
+    return data?.products ?? [];
+  } catch (e) {
+    throw new Error(`fetchProductsByCategoryIds failed: ${errMsg(e)}`);
+  }
+}
