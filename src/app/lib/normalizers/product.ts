@@ -1,141 +1,109 @@
-// src/app/lib/normalizers/product.ts
+// src/lib/mappers.ts
 import type {
   UIProduct,
-  UIImage,
-  UIOption,
-  UIVariant,
-  UIRating,
   UIComposition,
   UIManufacturer,
-} from "../../types/product";
+  UIVariant,
+  UIImage,
+  UIOption,
+} from "@/types/product"
 
-export function normalizeProduct(p: any): UIProduct {
-  const images: UIImage[] = Array.isArray(p?.images)
-    ? p.images
-        .sort((a: any, b: any) => (a?.rank ?? 0) - (b?.rank ?? 0))
-        .map((img: any) => ({ url: img?.url, alt: null }))
-    : p?.thumbnail
-    ? [{ url: p.thumbnail, alt: null }]
-    : [];
+function toImages(raw: any): UIImage[] {
+  return Array.isArray(raw?.images)
+    ? raw.images.map((i: any) => ({ url: i?.url ?? "", alt: i?.alt ?? null }))
+    : []
+}
 
-  const options: UIOption[] = Array.isArray(p?.options)
-    ? p.options.map((o: any) => ({
-        id: o.id,
-        title: o.title,
-        values: Array.isArray(o?.values) ? o.values.map((v: any) => v.value) : [],
+function toOptions(raw: any): UIOption[] {
+  return Array.isArray(raw?.options)
+    ? raw.options.map((o: any) => ({
+        id: o?.id,
+        title: o?.title,
+        values: Array.isArray(o?.values) ? o.values.map((v: any) => v?.value ?? v) : [],
       }))
-    : [];
+    : []
+}
 
-  const variants: UIVariant[] = Array.isArray(p?.variants)
-    ? p.variants
-        .sort((a: any, b: any) => (a?.variant_rank ?? 0) - (b?.variant_rank ?? 0))
-        .map((v: any) => {
-          const vMeta = (v?.metadata ?? {}) as Record<string, any>;
-          const cp = v?.calculated_price;
+function toVariants(raw: any): UIVariant[] {
+  const variants = Array.isArray(raw?.variants) ? raw.variants : []
+  return variants.map((v: any) => ({
+    id: v?.id,
+    title: v?.title,
+    sku: v?.sku ?? null,
+    manage_inventory: Boolean(v?.manage_inventory),
+    allow_backorder: Boolean(v?.allow_backorder),
+    origin_country: v?.origin_country ?? null,
+    // Medusa returns selected options differently; normalize to { [optionTitle]: value }
+    options: Array.isArray(v?.options)
+      ? v.options.reduce((acc: Record<string, string>, o: any) => {
+          const key = o?.option?.title ?? o?.title
+          const val = o?.value
+          if (key && typeof val === "string") acc[key] = val
+          return acc
+        }, {})
+      : {},
+    price:
+      typeof v?.calculated_price?.calculated_amount === "number"
+        ? v.calculated_price.calculated_amount
+        : typeof v?.calculated_price?.original_amount === "number"
+        ? v.calculated_price.original_amount
+        : null,
+    currency_code: v?.calculated_price?.currency_code ?? null,
+    in_stock:
+      typeof v?.inventory_quantity === "number"
+        ? v.inventory_quantity > 0
+        : v?.in_stock ?? null,
+    mrp: typeof v?.metadata?.mrp === "number" ? v.metadata.mrp : null,
+  }))
+}
 
-          const price =
-            typeof cp?.calculated_amount === "number"
-              ? cp.calculated_amount
-              : typeof cp?.original_amount === "number"
-              ? cp.original_amount
-              : null;
-
-          const optionPairs: [string, string][] = Array.isArray(v?.options)
-            ? (v.options
-                .map(
-                  (ov: any): [string, string] => [
-                    ov?.option?.title ?? "",
-                    ov?.value ?? "",
-                  ]
-                )
-                .filter((tuple: [string, string]): tuple is [string, string] => Boolean(tuple[0])) as [string, string][])
-            : [];
-
-          return {
-            id: v.id,
-            title: v.title,
-            sku: v.sku ?? null,
-            manage_inventory: !!v.manage_inventory,
-            allow_backorder: !!v.allow_backorder,
-            origin_country: v.origin_country ?? null,
-            options: Object.fromEntries(optionPairs),
-            price,
-            currency_code: cp?.currency_code ?? null,
-            in_stock: null, // wire inventory later
-            mrp: typeof vMeta.mrp === "number" ? vMeta.mrp : null,
-          };
-        })
-    : [];
-
-  // ----- metadata on product -----
-  const m = (p?.metadata ?? {}) as Record<string, unknown>;
-  const rating: UIRating | null =
-    m?.rating && typeof m.rating === "object"
-      ? {
-          value: Number((m.rating as any).value ?? 0),
-          count: Number((m.rating as any).count ?? 0),
-        }
-      : null;
-
-  const highlights: string[] = Array.isArray(m?.highlights)
-    ? (m.highlights as unknown[]).filter((s): s is string => typeof s === "string")
-    : [];
-
-  const composition: UIComposition[] = Array.isArray(m?.composition)
-    ? (m.composition as unknown[])
-        .filter((c: unknown): c is Record<string, unknown> => !!c && typeof c === "object")
-        .map((c) => ({
-          api: String((c as any).api ?? "").trim(),
-          strength: (c as any).strength ? String((c as any).strength) : null,
-        }))
-        .filter((c) => c.api.length > 0)
-    : [];
-
-  const manufacturer: UIManufacturer | null =
-    m?.manufacturer && typeof m.manufacturer === "object"
-      ? {
-          name: (m.manufacturer as any).name ?? null,
-          address: (m.manufacturer as any).address ?? null,
-          license: (m.manufacturer as any).license ?? null,
-        }
-      : null;
+/**
+ * Convert Medusa product (with product_extra) to UIProduct
+ */
+export function toUIProduct(raw: any): UIProduct {
+  const pe = raw?.product_extra ?? {}
 
   return {
-    id: p.id,
-    title: p.title,
-    subtitle: p.subtitle ?? null,
-    description: p.description ?? null,
-    handle: p.handle,
-    type: p?.type?.value ?? null,
-    collection: p?.collection ? { id: p.collection.id, title: p.collection.title } : null,
-    hs_code: p?.hs_code ?? null,
-    origin_country: p?.origin_country ?? null,
+    id: raw?.id,
+    title: raw?.title,
+    subtitle: raw?.subtitle ?? null,
+    description: raw?.description ?? null,
+    handle: raw?.handle,
+    type: raw?.type?.value ?? raw?.type ?? null,
+    collection: raw?.collection
+      ? { id: raw.collection.id, title: raw.collection.title }
+      : null,
+    hs_code: raw?.hs_code ?? null,
+    origin_country: raw?.origin_country ?? null,
+    slug: raw?.handle ?? null,
 
-    images,
-    options,
-    variants,
+    images: toImages(raw),
+    options: toOptions(raw),
+    variants: toVariants(raw),
 
-    tags: Array.isArray(p?.tags) ? p.tags.map((t: any) => t.value) : [],
-    thumbnail: p?.thumbnail ?? null,
+    tags: Array.isArray(raw?.tags) ? raw.tags.map((t: any) => t?.value ?? t) : [],
+    thumbnail: raw?.thumbnail ?? (raw?.images?.[0]?.url ?? null),
 
-    rx_required: typeof (m as any)?.rx_required === "boolean" ? (m as any).rx_required : null,
-    rating,
-    highlights,
-    composition,
-    directions: typeof (m as any)?.directions === "string" ? (m as any).directions : null,
-    warnings: Array.isArray((m as any)?.warnings)
-      ? ((m as any).warnings as unknown[]).filter((s): s is string => typeof s === "string")
+    // Product extras (your pharma module)
+    rx_required: pe?.rx_required ?? null,
+    rating:
+      pe?.rating && typeof pe.rating.value === "number"
+        ? { value: pe.rating.value, count: pe.rating.count ?? 0 }
+        : null,
+    highlights: Array.isArray(pe?.highlights) ? pe.highlights : [],
+    composition: Array.isArray(pe?.composition)
+      ? (pe.composition as UIComposition[])
       : [],
-    interactions: Array.isArray((m as any)?.interactions)
-      ? ((m as any).interactions as unknown[]).filter((s): s is string => typeof s === "string")
-      : [],
-    side_effects: Array.isArray((m as any)?.side_effects)
-      ? ((m as any).side_effects as unknown[]).filter((s): s is string => typeof s === "string")
-      : [],
-    storage: typeof (m as any)?.storage === "string" ? (m as any).storage : null,
-    manufacturer,
-    leaflet_url: typeof (m as any)?.leaflet_url === "string" ? (m as any).leaflet_url : null,
+    directions: Array.isArray(pe?.directions)
+      ? pe.directions.join("\n")
+      : (pe?.directions ?? null),
+    warnings: Array.isArray(pe?.warnings) ? pe.warnings : [],
+    interactions: Array.isArray(pe?.interactions) ? pe.interactions : [],
+    side_effects: Array.isArray(pe?.side_effects) ? pe.side_effects : [],
+    storage: pe?.storage ?? null,
+    manufacturer: (pe?.manufacturer ?? null) as UIManufacturer | null,
+    leaflet_url: pe?.leaflet_url ?? null,
 
-    categories: null,
-  };
+    categories: raw?.categories ?? null,
+  }
 }
