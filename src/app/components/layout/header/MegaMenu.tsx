@@ -1,8 +1,14 @@
-// src/app/components/layout/header/MegaMenu.tsx
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useLayoutEffect,
+} from "react";
+import { usePathname } from "next/navigation";
 import { useCategories } from "../../../contexts/categories-context";
 import { useCategoryProducts } from "@/hooks/use-category-products";
 
@@ -68,10 +74,29 @@ export default function MegaMenu() {
     cancelClose();
     closeTimer.current = window.setTimeout(() => setOpenIdx(null), 180);
   };
+  const closeNow = () => {
+    cancelClose();
+    setOpenIdx(null);
+  };
 
   useEffect(() => {
     setActiveSubId(subs[0]?.id ?? null);
   }, [openIdx, subs]);
+
+  // Also close the panel whenever the route changes
+  const pathname = usePathname();
+  useEffect(() => {
+    setOpenIdx(null);
+  }, [pathname]);
+
+  // ESC to close
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeNow();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const activeSub = subs.find((s) => s.id === activeSubId) || null;
   const { items, loading } = useCategoryProducts(activeSub?.id ?? null, 20); // fetch enough; we'll clamp to 2 rows
@@ -130,7 +155,8 @@ export default function MegaMenu() {
             }}
           >
             <Link
-              href={`/category/${c.handle || c.id}`}
+              href={`/category/${encodeURIComponent(c.handle || c.id)}`}
+              onClick={closeNow}
               className="text-[16px] font-semibold text-white/95 hover:text-white inline-flex items-center"
             >
               {c.name}
@@ -166,7 +192,8 @@ export default function MegaMenu() {
                 ))}
                 <li className="pt-1">
                   <Link
-                    href={`/category/${openCat.handle || openCat.id}`}
+                    href={`/category/${encodeURIComponent(openCat.handle || openCat.id)}`}
+                    onClick={closeNow}
                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200 px-3.5 py-2.5 text-[15px] font-semibold hover:bg-emerald-100"
                   >
                     View all {openCat.name}
@@ -197,6 +224,7 @@ export default function MegaMenu() {
                     <Link
                       key={p.id}
                       href={p.href}
+                      onClick={closeNow}
                       className="group rounded-xl border border-slate-200 p-3 hover:shadow-sm transition bg-white"
                     >
                       <div className="aspect-[4/3] overflow-hidden rounded-lg bg-slate-100">
