@@ -1,3 +1,4 @@
+// src/app/components/layout/header/MegaMenu.tsx
 "use client";
 
 import Link from "next/link";
@@ -12,45 +13,76 @@ import { usePathname } from "next/navigation";
 import { useCategories } from "../../../contexts/categories-context";
 import { useCategoryProducts } from "@/hooks/use-category-products";
 
-/* Left-rail pill (bold) */
+/* Left-rail pill: renders as <Link> when href is provided, else as <button> */
 function RailButton({
   active,
   children,
   onHover,
+  href,
+  onNavigate,
 }: {
   active: boolean;
   children: React.ReactNode;
   onHover: () => void;
+  href?: string;
+  onNavigate?: () => void;
 }) {
+  const baseClass = [
+    "group relative w-full flex items-center gap-3 rounded-xl px-3.5 py-3 transition",
+    active
+      ? "bg-gradient-to-r from-emerald-50 to-white text-emerald-900 border border-emerald-200 shadow-sm"
+      : "bg-white hover:bg-slate-50 text-slate-900 border border-transparent",
+    "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2",
+    "text-[16px] font-semibold",
+  ].join(" ");
+
+  const Dot = (
+    <span
+      className={[
+        "h-2.5 w-2.5 rounded-full ring-2 ring-offset-2 transition",
+        active
+          ? "bg-emerald-600 ring-emerald-200"
+          : "bg-slate-300 ring-slate-200 group-hover:bg-emerald-500",
+      ].join(" ")}
+    />
+  );
+
+  const Accent = (
+    <span
+      aria-hidden
+      className={[
+        "absolute left-0 top-1/2 -translate-y-1/2 h-6 w-1.5 rounded-r-full transition",
+        active ? "bg-emerald-500" : "bg-transparent group-hover:bg-emerald-200",
+      ].join(" ")}
+    />
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        onMouseEnter={onHover}
+        onFocus={onHover}
+        onClick={onNavigate}
+        className={baseClass}
+      >
+        {Dot}
+        <span className="truncate">{children}</span>
+        {Accent}
+      </Link>
+    );
+  }
+
   return (
     <button
       onMouseEnter={onHover}
       onFocus={onHover}
-      className={[
-        "group relative w-full flex items-center gap-3 rounded-xl px-3.5 py-3 transition",
-        active
-          ? "bg-gradient-to-r from-emerald-50 to-white text-emerald-900 border border-emerald-200 shadow-sm"
-          : "bg-white hover:bg-slate-50 text-slate-900 border border-transparent",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2",
-        "text-[16px] font-semibold",
-      ].join(" ")}
+      className={baseClass}
+      type="button"
     >
-      <span
-        className={[
-          "h-2.5 w-2.5 rounded-full ring-2 ring-offset-2 transition",
-          active
-            ? "bg-emerald-600 ring-emerald-200"
-            : "bg-slate-300 ring-slate-200 group-hover:bg-emerald-500",
-        ].join(" ")}
-      />
+      {Dot}
       <span className="truncate">{children}</span>
-      <span
-        aria-hidden
-        className={[
-          "absolute left-0 top-1/2 -translate-y-1/2 h-6 w-1.5 rounded-r-full transition",
-          active ? "bg-emerald-500" : "bg-transparent group-hover:bg-emerald-200",
-        ].join(" ")}
-      />
+      {Accent}
     </button>
   );
 }
@@ -83,7 +115,7 @@ export default function MegaMenu() {
     setActiveSubId(subs[0]?.id ?? null);
   }, [openIdx, subs]);
 
-  // Also close the panel whenever the route changes
+  // Close the panel on route change
   const pathname = usePathname();
   useEffect(() => {
     setOpenIdx(null);
@@ -99,7 +131,7 @@ export default function MegaMenu() {
   }, []);
 
   const activeSub = subs.find((s) => s.id === activeSubId) || null;
-  const { items, loading } = useCategoryProducts(activeSub?.id ?? null, 20); // fetch enough; we'll clamp to 2 rows
+  const { items, loading } = useCategoryProducts(activeSub?.id ?? null, 20); // fetch enough; clamp to 2 rows
 
   // ----- 2-row clamp logic -----
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -111,7 +143,7 @@ export default function MegaMenu() {
       if (!el) return;
       const width = el.clientWidth;
 
-      // Match your grid template widths (210 on xs, 220 on sm+) and gap-4 (16px)
+      // Match grid columns & gap
       const isSm = window.matchMedia("(min-width: 640px)").matches;
       const cardW = isSm ? 220 : 210;
       const gap = 16;
@@ -139,7 +171,7 @@ export default function MegaMenu() {
       onMouseEnter={cancelClose}
       onMouseLeave={scheduleClose}
     >
-      {/* top-level tabs — bolder */}
+      {/* top-level tabs */}
       <nav className="flex items-center gap-8 lg:gap-10">
         {parents.slice(0, 8).map((c, i) => (
           <div
@@ -185,6 +217,8 @@ export default function MegaMenu() {
                     <RailButton
                       active={s.id === activeSubId}
                       onHover={() => setActiveSubId(s.id)}
+                      href={`/category/${encodeURIComponent(s.handle || s.id)}`}
+                      onNavigate={closeNow}
                     >
                       {s.name}
                     </RailButton>
@@ -256,7 +290,7 @@ export default function MegaMenu() {
                     </Link>
                   ))}
 
-                {/* Skeletons — exactly 2 rows worth while loading OR when empty */}
+                {/* Skeletons — exactly 2 rows while loading/empty */}
                 {(loading || visibleItems.length === 0) &&
                   Array.from({ length: maxItems }).map((_, i) => (
                     <div
