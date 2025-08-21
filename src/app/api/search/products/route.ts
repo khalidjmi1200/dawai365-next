@@ -28,13 +28,29 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url);
     const q = url.searchParams.get("q")?.trim() || "";
-    const limit = Number(url.searchParams.get("limit") || 5);
+    const limit = Number(url.searchParams.get("limit") || 8);
     const region_id = url.searchParams.get("region_id") || undefined;
 
-    if (!q) return NextResponse.json({ items: [] });
+    // NEW: category filters (supports ?category_id=... or ?category_id[]=...&category_id[]=...)
+    const rawSingle = url.searchParams.get("category_id");
+    const rawMulti = url.searchParams.getAll("category_id[]");
+    const category_ids =
+      rawMulti.length > 0 ? rawMulti :
+      rawSingle ? [rawSingle] :
+      [];
 
-    const params: Record<string, any> = { q, limit };
-    if (region_id) params.region_id = region_id, (params.fields = "*variants.calculated_price");
+    // Allow returning items when (q) is empty ONLY if category filter is present.
+    if (!q && category_ids.length === 0) {
+      return NextResponse.json({ items: [] });
+    }
+
+    const params: Record<string, any> = {
+      limit,
+      fields: "*variants.calculated_price,images.url,thumbnail,handle,title",
+    };
+    if (region_id) params.region_id = region_id;
+    if (q) params.q = q;
+    if (category_ids.length > 0) params.category_id = category_ids;
 
     const prods = await searchStoreProducts(q, limit, params);
 

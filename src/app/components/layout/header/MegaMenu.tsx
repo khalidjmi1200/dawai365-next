@@ -2,8 +2,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { useCategories } from "../../../contexts/categories-context";
+import { useCategoryProducts } from "@/hooks/use-category-products";
 
 /* Left-rail pill (bold) */
 function RailButton({
@@ -25,7 +26,7 @@ function RailButton({
           ? "bg-gradient-to-r from-emerald-50 to-white text-emerald-900 border border-emerald-200 shadow-sm"
           : "bg-white hover:bg-slate-50 text-slate-900 border border-transparent",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2",
-        "text-[16px] font-semibold", // ← bolder & bigger
+        "text-[16px] font-semibold",
       ].join(" ")}
     >
       <span
@@ -72,16 +73,61 @@ export default function MegaMenu() {
     setActiveSubId(subs[0]?.id ?? null);
   }, [openIdx, subs]);
 
+  const activeSub = subs.find((s) => s.id === activeSubId) || null;
+  const { items, loading } = useCategoryProducts(activeSub?.id ?? null, 20); // fetch enough; we'll clamp to 2 rows
+
+  // ----- 2-row clamp logic -----
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [cols, setCols] = useState(4);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = gridRef.current;
+      if (!el) return;
+      const width = el.clientWidth;
+
+      // Match your grid template widths (210 on xs, 220 on sm+) and gap-4 (16px)
+      const isSm = window.matchMedia("(min-width: 640px)").matches;
+      const cardW = isSm ? 220 : 210;
+      const gap = 16;
+
+      const c = Math.max(1, Math.floor((width + gap) / (cardW + gap)));
+      setCols(c);
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (gridRef.current) ro.observe(gridRef.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  const maxItems = Math.max(1, cols * 2); // exactly two rows
+  const visibleItems = (items ?? []).slice(0, maxItems);
+
   return (
-    <div className="relative hidden md:block" onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
+    <div
+      className="relative hidden md:block"
+      onMouseEnter={cancelClose}
+      onMouseLeave={scheduleClose}
+    >
       {/* top-level tabs — bolder */}
       <nav className="flex items-center gap-8 lg:gap-10">
         {parents.slice(0, 8).map((c, i) => (
           <div
             key={c.id}
             className="relative px-2 py-3"
-            onMouseEnter={() => { cancelClose(); setOpenIdx(i); }}
-            onFocus={() => { cancelClose(); setOpenIdx(i); }}
+            onMouseEnter={() => {
+              cancelClose();
+              setOpenIdx(i);
+            }}
+            onFocus={() => {
+              cancelClose();
+              setOpenIdx(i);
+            }}
           >
             <Link
               href={`/category/${c.handle || c.id}`}
@@ -110,7 +156,10 @@ export default function MegaMenu() {
               <ul className="space-y-1.5 pr-1">
                 {subs.map((s) => (
                   <li key={s.id}>
-                    <RailButton active={s.id === activeSubId} onHover={() => setActiveSubId(s.id)}>
+                    <RailButton
+                      active={s.id === activeSubId}
+                      onHover={() => setActiveSubId(s.id)}
+                    >
                       {s.name}
                     </RailButton>
                   </li>
@@ -129,18 +178,69 @@ export default function MegaMenu() {
             {/* Right content */}
             <section className="p-4">
               <div className="mb-3 text-base font-bold text-slate-900">
-                {subs.find((s) => s.id === activeSubId)?.name ?? `Popular in ${openCat.name}`}
+                {activeSub?.name ?? `Popular in ${openCat.name}`}
               </div>
 
-              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
-                {Array.from({ length: 10 }).map((_, i) => (
-                  <div key={i} className="rounded-xl border border-slate-200 p-3 hover:shadow-sm transition">
-                    <div className="aspect-[4/3] rounded-lg bg-slate-100" />
-                    <div className="mt-2 h-3 w-5/6 rounded bg-slate-100" />
-                    <div className="mt-2 h-3 w-1/2 rounded bg-slate-100" />
-                    <div className="mt-3 h-8 w-full rounded-lg bg-slate-200" />
-                  </div>
-                ))}
+              <div
+                ref={gridRef}
+                className="
+                  grid gap-4 justify-start
+                  [grid-template-columns:repeat(auto-fill,minmax(180px,210px))]
+                  sm:[grid-template-columns:repeat(auto-fill,minmax(180px,220px))]
+                  overflow-hidden
+                "
+              >
+                {/* Real items (clamped to 2 rows) */}
+                {!loading &&
+                  visibleItems.length > 0 &&
+                  visibleItems.map((p) => (
+                    <Link
+                      key={p.id}
+                      href={p.href}
+                      className="group rounded-xl border border-slate-200 p-3 hover:shadow-sm transition bg-white"
+                    >
+                      <div className="aspect-[4/3] overflow-hidden rounded-lg bg-slate-100">
+                        {p.thumbnail ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={p.thumbnail}
+                            alt={p.label}
+                            className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]"
+                            loading="lazy"
+                          />
+                        ) : null}
+                      </div>
+                      <div className="mt-2 line-clamp-2 text-sm font-medium text-slate-900">
+                        {p.label}
+                      </div>
+                      {p.price != null && (
+                        <div className="mt-1 text-sm text-slate-700">
+                          {new Intl.NumberFormat(undefined, {
+                            style: "currency",
+                            currency: p.currency_code || "INR",
+                            maximumFractionDigits: 0,
+                          }).format(p.price / 100)}
+                        </div>
+                      )}
+                      <div className="mt-3 h-8 w-full rounded-lg bg-emerald-600/10 text-emerald-800 grid place-items-center text-sm font-semibold">
+                        View
+                      </div>
+                    </Link>
+                  ))}
+
+                {/* Skeletons — exactly 2 rows worth while loading OR when empty */}
+                {(loading || visibleItems.length === 0) &&
+                  Array.from({ length: maxItems }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="rounded-xl border border-slate-200 p-3 bg-white"
+                    >
+                      <div className="aspect-[4/3] rounded-lg bg-slate-100" />
+                      <div className="mt-2 h-3 w-5/6 rounded bg-slate-100" />
+                      <div className="mt-2 h-3 w-1/2 rounded bg-slate-100" />
+                      <div className="mt-3 h-8 w-full rounded-lg bg-slate-200" />
+                    </div>
+                  ))}
               </div>
             </section>
           </div>
