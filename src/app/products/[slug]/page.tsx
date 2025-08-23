@@ -1,8 +1,9 @@
 // src/app/products/[slug]/page.tsx
 import { notFound } from "next/navigation";
-import { fetchDefaultRegionId, fetchProductByHandle } from "@/lib/medusa";
-import { fixMediaUrl } from "@/lib/media";
 import PdpClient from "./PdpClient";
+import { getDefaultRegionId } from "@/lib/region";
+import { fetchProductByHandle } from "@/lib/product-service";
+
 import ImageGallery from "@/components/products/ImageGallery";
 import ProductDetailsSection from "@/components/products/ProductDetailsSection";
 import ReviewsSection from "@/components/products/ReviewsSection";
@@ -32,22 +33,22 @@ function Breadcrumbs({ title }: { title: string }) {
 }
 
 export default async function ProductPage({ params }: PageProps) {
-  const { slug } = await params;                 // ← await it
+  const { slug } = await params;
   if (!slug) return notFound();
 
-  const regionId = await fetchDefaultRegionId().catch(() => null);
-  let product = await fetchProductByHandle(slug, regionId || undefined);
-  if (!product) product = await fetchProductByHandle(slug);
+  // ✅ use the new helper
+  const regionId = await getDefaultRegionId().catch(() => null);
+
+  // Robust handle → id → by-id, try with region then without
+  let product = await fetchProductByHandle(slug, regionId);
+  if (!product) product = await fetchProductByHandle(slug, null);
   if (!product) return notFound();
 
-  // Normalize images for prod/dev
-  product.thumbnail = fixMediaUrl(product.thumbnail);
-  if (Array.isArray(product.images)) {
-    product.images = product.images.map((img: any) => ({ ...img, url: fixMediaUrl(img?.url) }));
-  }
-
   return (
-    <section className="container mx-auto px-4 sm:px-6 py-6" style={{ ["--sticky-top" as any]: "96px" }}>
+    <section
+      className="container mx-auto px-4 sm:px-6 py-6"
+      style={{ ["--sticky-top" as any]: "96px" }}
+    >
       <Breadcrumbs title={product.title} />
       <ProductJsonLd product={product} />
       <BreadcrumbJsonLd title={product.title} slug={product.handle || slug} />
