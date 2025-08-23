@@ -1,38 +1,40 @@
-// src/lib/env.ts
-
-function read(name: string, fallback?: string) {
-  const v = process.env[name] ?? fallback ?? "";
-  if (!v && process.env.NODE_ENV === "production") {
-    // Throw in prod so misconfig doesn't silently 500
-    throw new Error(`Missing required env: ${name}`);
-  }
-  return v.trim();
+// src/app/lib/env.ts
+function str(v?: string | null) {
+  return (v || "").trim();
 }
 
-/** Canonical server-side base(s) */
-const RAW_STORE =
-  read("MEDUSA_STORE_URL") || read("NEXT_PUBLIC_MEDUSA_API_URL"); // allow dev fallback
+// Accept both public and server names
+const RAW_PUBLIC_STORE =
+  str(process.env.NEXT_PUBLIC_MEDUSA_API_URL) || // preferred
+  str(process.env.MEDUSA_STORE_URL);             // legacy support
 
-// e.g. https://medical-store-b33q.onrender.com/store  (no trailing slash)
-export const MEDUSA_STORE_URL = (RAW_STORE || "").replace(/\/$/, "");
+// Normalize: remove trailing '/', and if it ends with '/store', also expose base
+const RAW = RAW_PUBLIC_STORE.replace(/\/$/, "");
+export const MEDUSA_BASE_URL = RAW.replace(/\/store$/, "");     // e.g. https://medical-store-b33q.onrender.com
+export const MEDUSA_STORE_URL = MEDUSA_BASE_URL
+  ? `${MEDUSA_BASE_URL}/store`
+  : "";
 
-// e.g. https://medical-store-b33q.onrender.com  (strip /store)
-export const MEDUSA_BASE_URL = MEDUSA_STORE_URL.replace(/\/store$/, "");
-
-// Keys
+// Publishable key (public)
 export const MEDUSA_PUBLISHABLE_KEY =
-  read("MEDUSA_PUBLISHABLE_KEY") || read("NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY");
+  str(process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY) ||
+  str(process.env.MEDUSA_PUBLISHABLE_KEY); // fallback
 
-/** Auth base (server); fallback for dev */
+// Auth URL (server) — do NOT throw if missing; default to /auth on base
 export const MEDUSA_AUTH_URL = (
-  read("MEDUSA_AUTH_URL") ||
-  read("NEXT_PUBLIC_MEDUSA_AUTH_URL") ||
+  str(process.env.MEDUSA_AUTH_URL) ||
+  str(process.env.NEXT_PUBLIC_MEDUSA_AUTH_URL) ||
   (MEDUSA_BASE_URL ? `${MEDUSA_BASE_URL}/auth` : "")
 ).replace(/\/$/, "");
 
-/** Cookie name */
-export const AUTH_COOKIE_NAME = read("AUTH_COOKIE_NAME") || "d365_ct";
+// Cookie name with safe default
+export const AUTH_COOKIE_NAME = str(process.env.AUTH_COOKIE_NAME) || "d365_ct";
 
-/** Optional client mirrors (only if you really need them in browser code) */
-export const NEXT_PUBLIC_MEDIA_BASE =
-  read("NEXT_PUBLIC_MEDIA_BASE") || (MEDUSA_BASE_URL ? MEDUSA_BASE_URL : "");
+// Media base for images (used by fixMediaUrl)
+export const NEXT_PUBLIC_MEDIA_BASE = (
+  str(process.env.NEXT_PUBLIC_MEDIA_BASE) ||
+  MEDUSA_BASE_URL
+).replace(/\/$/, "");
+
+// Optional: site base (used by metadata generators)
+export const NEXT_PUBLIC_BASE_URL = str(process.env.NEXT_PUBLIC_BASE_URL);
