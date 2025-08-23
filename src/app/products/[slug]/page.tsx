@@ -2,7 +2,7 @@
 import { notFound } from "next/navigation";
 import PdpClient from "./PdpClient";
 import { getDefaultRegionId } from "@/lib/region";
-import { fetchProductByHandle } from "@/lib/product-service";
+import { fetchProductBySlug } from "@/lib/product-service"; // <-- use slug-smart fetch
 
 import ImageGallery from "@/components/products/ImageGallery";
 import ProductDetailsSection from "@/components/products/ProductDetailsSection";
@@ -15,7 +15,6 @@ import RecentlyViewed from "@/components/products/RecentlyViewed";
 export const dynamic = "force-dynamic";
 export const dynamicParams = true;
 
-// IMPORTANT: params is a Promise in Next 15 dynamic routes
 type PageProps = { params: Promise<{ slug: string }> };
 
 function Breadcrumbs({ title }: { title: string }) {
@@ -36,39 +35,25 @@ export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
   if (!slug) return notFound();
 
-  // ✅ use the new helper
   const regionId = await getDefaultRegionId().catch(() => null);
 
-  // Robust handle → id → by-id, try with region then without
-  let product = await fetchProductByHandle(slug, regionId);
-  if (!product) product = await fetchProductByHandle(slug, null);
+  // Try with region for pricing, then fallback without region.
+  let product = await fetchProductBySlug(slug, regionId);
+  if (!product) product = await fetchProductBySlug(slug, null);
   if (!product) return notFound();
 
   return (
-    <section
-      className="container mx-auto px-4 sm:px-6 py-6"
-      style={{ ["--sticky-top" as any]: "96px" }}
-    >
+    <section className="container mx-auto px-4 sm:px-6 py-6" style={{ ["--sticky-top" as any]: "96px" }}>
       <Breadcrumbs title={product.title} />
       <ProductJsonLd product={product} />
       <BreadcrumbJsonLd title={product.title} slug={product.handle || slug} />
-
       <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-start md:[&>*]:min-h-0">
         <div className="rounded-2xl border bg-white p-4 shadow-sm min-h-0">
           <div className="h-[46vh] min-h-[280px] sm:h-[52vh] lg:h-[560px] lg:max-h-[calc(100dvh-var(--sticky-top,96px)-32px)]">
             <ImageGallery images={product.images} slug={product.handle || slug} />
           </div>
         </div>
-
-        <aside
-          className={[
-            "rounded-2xl border bg-white p-4 shadow-sm",
-            "flex flex-col min-h-0",
-            "lg:sticky lg:top-[var(--sticky-top,96px)]",
-            "lg:max-h-[calc(100dvh-var(--sticky-top,96px)-24px)]",
-            "lg:overflow-y-auto",
-          ].join(" ")}
-        >
+        <aside className="rounded-2xl border bg-white p-4 shadow-sm flex flex-col min-h-0 lg:sticky lg:top-[var(--sticky-top,96px)] lg:max-h-[calc(100dvh-var(--sticky-top,96px)-24px)] lg:overflow-y-auto">
           <PdpClient product={product} />
         </aside>
       </div>
@@ -79,16 +64,12 @@ export default async function ProductPage({ params }: PageProps) {
         <ProductDetailsSection
           className="scroll-mt-24"
           description={product.description}
-          highlights={
-            product.highlights?.length
-              ? product.highlights
-              : [
-                  "Fast relief for fever and mild-to-moderate pain",
-                  "Gentle on stomach when used as directed",
-                  "Standard strength 500 mg tablets",
-                  "Trusted OTC analgesic; licensed pharmacy",
-                ]
-          }
+          highlights={product.highlights?.length ? product.highlights : [
+            "Fast relief for fever and mild-to-moderate pain",
+            "Gentle on stomach when used as directed",
+            "Standard strength 500 mg tablets",
+            "Trusted OTC analgesic; licensed pharmacy",
+          ]}
           benefits={[
             "Reduces fever and relieves headache, toothache, and muscle aches",
             "Non-drowsy when used as directed",
@@ -99,34 +80,15 @@ export default async function ProductPage({ params }: PageProps) {
             "Adults and children as directed by a physician",
             "Those who cannot take NSAIDs (as advised by a doctor)",
           ]}
-          directions={
-            product.directions ??
-            "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."
-          }
-          composition={
-            product.composition?.length
-              ? product.composition
-              : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]
-          }
-          warnings={
-            product.warnings?.length
-              ? product.warnings
-              : [
-                  "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
-                  "Consult a doctor if you have liver disease or drink alcohol regularly.",
-                  "Keep out of reach of children.",
-                ]
-          }
-          sideEffects={
-            product.side_effects?.length
-              ? product.side_effects
-              : ["Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur."]
-          }
-          interactions={
-            product.interactions?.length
-              ? product.interactions
-              : ["Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines."]
-          }
+          directions={product.directions ?? "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."}
+          composition={product.composition?.length ? product.composition : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]}
+          warnings={product.warnings?.length ? product.warnings : [
+            "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
+            "Consult a doctor if you have liver disease or drink alcohol regularly.",
+            "Keep out of reach of children.",
+          ]}
+          sideEffects={product.side_effects?.length ? product.side_effects : ["Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur."]}
+          interactions={product.interactions?.length ? product.interactions : ["Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines."]}
           storage={product.storage ?? "Store below 25°C in a dry place. Keep the blister in the outer carton to protect from light."}
           specs={{
             "Product Name": product.title,
