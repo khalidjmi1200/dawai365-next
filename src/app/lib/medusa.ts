@@ -1,7 +1,36 @@
+// src/lib/medusa.ts
 import axios from "axios";
-import { MEDUSA_BASE_URL, MEDUSA_STORE_URL, MEDUSA_PUBLISHABLE_KEY } from "./env";
+import { MEDUSA_BASE_URL, MEDUSA_STORE_URL, MEDUSA_PUBLISHABLE_KEY } from "@/lib/env";
 
-// ---------------------- Axios instances ----------------------
+/* ---------------------- Low-level fetch helpers ---------------------- */
+
+export async function medusaFetch<T = any>(
+  path: string,
+  init?: RequestInit & { revalidate?: number }
+): Promise<T> {
+  const { revalidate = 0, ...rest } = init || {};
+  const res = await fetch(`${MEDUSA_STORE_URL}${path}`, {
+    ...rest,
+    headers: {
+      "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY,
+      "content-type": "application/json",
+      ...(rest?.headers || {}),
+    },
+    next: { revalidate },
+    cache: rest.method && rest.method !== "GET" ? "no-store" : rest.cache,
+  });
+  if (!res.ok) {
+    let body = "";
+    try { body = await res.text(); } catch {}
+    throw new Error(`medusaFetch ${path} failed: ${res.status} ${body || ""}`);
+  }
+  return (await res.json()) as T;
+}
+
+export const fetchStoreJSON = medusaFetch;
+
+/* ---------------------- Axios instances ---------------------- */
+
 export const adminApi = axios.create({
   baseURL: MEDUSA_BASE_URL,
   headers: { "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY },
@@ -12,20 +41,22 @@ export const storeApi = axios.create({
   headers: { "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY },
 });
 
-// ---------------------- Utilities ----------------------
+/* ---------------------- Utilities ---------------------- */
+
 function errMsg(e: unknown) {
   if (axios.isAxiosError(e)) return (e.response?.data as any)?.message || e.message;
   return String(e);
 }
 
-/** Build default fields for product queries (calculated_price + pharma extras) */
 function defaultProductFields(extra: string[] = []) {
   const base = ["*variants.calculated_price", "product_extra.*"];
-  const merged = [...base, ...extra].filter(Boolean);
-  return merged.join(",");
+  return [...base, ...extra].filter(Boolean).join(",");
 }
 
-// ---------------------- Regions (STORE) ----------------------
+/* ---------------------- Regions (STORE) ---------------------- */
+
+let _defaultRegionId: string | null = null;
+
 export async function fetchRegions() {
   try {
     const { data } = await storeApi.get("/regions");
@@ -35,7 +66,6 @@ export async function fetchRegions() {
   }
 }
 
-let _defaultRegionId: string | null = null;
 export async function fetchDefaultRegionId() {
   if (_defaultRegionId) return _defaultRegionId;
   const regions = await fetchRegions();
@@ -43,7 +73,8 @@ export async function fetchDefaultRegionId() {
   return _defaultRegionId;
 }
 
-// ---------------------- Products (STORE) ----------------------
+/* ---------------------- Products (STORE) ---------------------- */
+
 export async function fetchStoreProducts(params: Record<string, any> = {}) {
   try {
     const withDefaults = { fields: params.fields ?? defaultProductFields(), ...params };
@@ -59,7 +90,7 @@ export async function fetchProductDetail(id: string, region_id?: string) {
     const params: Record<string, any> = { fields: defaultProductFields() };
     if (region_id) params.region_id = region_id;
     const { data } = await storeApi.get(`/products/${id}`, { params });
-    return data?.product;
+    return data?.product ?? null;
   } catch (e) {
     throw new Error(`fetchProductDetail failed: ${errMsg(e)}`);
   }
@@ -70,17 +101,38 @@ export async function fetchProductByHandle(handle: string, region_id?: string) {
     const params: Record<string, any> = {
       handle,
       limit: 1,
-      fields: defaultProductFields(),
+      fields: defaultProductFields([
+        "images.url",
+        "thumbnail",
+        "title",
+        "subtitle",
+        "description",
+        "options.*",
+        "variants.*",
+        "collection",
+        "tags",
+        "origin_country",
+        "rx_required",
+        "rating",
+        "directions",
+        "composition",
+        "warnings",
+        "side_effects",
+        "interactions",
+        "storage",
+        "type",
+      ]),
     };
     if (region_id) params.region_id = region_id;
     const { data } = await storeApi.get("/products", { params });
-    return Array.isArray(data?.products) ? data.products[0] : null;
+    return Array.isArray(data?.products) ? data.products[0] ?? null : null;
   } catch (e) {
     throw new Error(`fetchProductByHandle failed: ${errMsg(e)}`);
   }
 }
 
-// ---------------------- Collections ----------------------
+/* ---------------------- Collections ---------------------- */
+
 export async function fetchCollections() {
   try {
     const { data } = await adminApi.get("/collections");
@@ -104,7 +156,8 @@ export async function fetchProductsByCollection(
   return fetchStoreProducts(params);
 }
 
-// ---------------------- Search (STORE) ----------------------
+/* ---------------------- Search (STORE) ---------------------- */
+
 export async function searchStoreProducts(
   q: string,
   limit = 5,
@@ -114,7 +167,7 @@ export async function searchStoreProducts(
     const params: Record<string, any> = {
       q,
       limit,
-      fields: extra.fields ?? defaultProductFields(),
+      fields: extra.fields ?? defaultProductFields(["images.url", "thumbnail", "handle", "title"]),
       ...extra,
     };
     const { data } = await storeApi.get("/products", { params });
@@ -124,23 +177,8 @@ export async function searchStoreProducts(
   }
 }
 
-// ---------------------- Bare fetch helper ----------------------
-export async function fetchStoreJSON<T>(path: string, init?: RequestInit & { revalidate?: number }) {
-  const { revalidate = 60, ...rest } = init || {};
-  const res = await fetch(`${MEDUSA_STORE_URL}${path}`, {
-    ...rest,
-    headers: {
-      "x-publishable-api-key": MEDUSA_PUBLISHABLE_KEY,
-      "content-type": "application/json",
-      ...(rest?.headers || {}),
-    },
-    next: { revalidate },
-  });
-  if (!res.ok) throw new Error(`fetch ${path} failed: ${res.status}`);
-  return (await res.json()) as T;
-}
+/* ---------------------- Categories (STORE) ---------------------- */
 
-// ---------------------- Categories (STORE) ----------------------
 export async function fetchCategoryByHandle(handle: string) {
   try {
     const { data } = await storeApi.get("/product-categories", {
@@ -153,41 +191,30 @@ export async function fetchCategoryByHandle(handle: string) {
   }
 }
 
-/** Robust category fetcher: accepts id, handle, or fuzzy slug */
 export async function fetchCategoryBySlug(slugOrId: string) {
-  // If an id was passed
   if (slugOrId.startsWith("pcat_")) {
     try {
       const { data } = await storeApi.get(`/product-categories/${slugOrId}`);
       return (data as any)?.product_category ?? null;
-    } catch {
-      /* continue */
-    }
+    } catch { /* ignore */ }
   }
-
-  // Exact handle
   try {
     const { data } = await storeApi.get("/product-categories", {
       params: { handle: slugOrId, limit: 1 },
     });
-    const cat = Array.isArray((data as any)?.product_categories)
+    const exact = Array.isArray((data as any)?.product_categories)
       ? (data as any).product_categories[0]
       : null;
-    if (cat) return cat;
-  } catch {
-    /* continue */
-  }
+    if (exact) return exact;
+  } catch { /* ignore */ }
 
-  // Text search fallback
   try {
     const { data } = await storeApi.get("/product-categories", {
       params: { q: slugOrId, limit: 25 },
     });
     const list = ((data as any)?.product_categories ?? []) as any[];
     const exact =
-      list.find(
-        (c) => (c?.handle || "").toLowerCase() === slugOrId.toLowerCase()
-      ) || null;
+      list.find((c) => (c?.handle || "").toLowerCase() === slugOrId.toLowerCase()) || null;
     return exact || list[0] || null;
   } catch (e) {
     throw new Error(`fetchCategoryBySlug failed: ${errMsg(e)}`);

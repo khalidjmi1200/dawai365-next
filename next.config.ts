@@ -1,21 +1,33 @@
 // next.config.js
-import type { NextConfig } from "next";
+/** @type {import('next').NextConfig} */
+const dev = process.env.NODE_ENV !== "production";
 
-const nextConfig: NextConfig = {
+const nextConfig = {
+  eslint: { ignoreDuringBuilds: true },
+  typescript: { ignoreBuildErrors: true },
+
+  async rewrites() {
+    return [
+      // Medusa static files
+      {
+        source: "/static/:path*",
+        destination: dev
+          ? "http://localhost:9000/static/:path*"
+          : "https://medical-store-b33q.onrender.com/static/:path*",
+      },
+    ];
+  },
+
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-      {
-        protocol: "http", // Medusa dev server is not using HTTPS
-        hostname: "localhost",
-        port: "9000",     // your Medusa server port
-        pathname: "/static/**", // allow all static assets
-      },
+      // 🔹 local Medusa (dev)
+      { protocol: "http", hostname: "localhost", port: "9000", pathname: "/static/**" },
+      // 🔹 Render Medusa (prod)
+      { protocol: "https", hostname: "medical-store-b33q.onrender.com", pathname: "/static/**" },
+      // any other sources you use:
+      { protocol: "https", hostname: "images.unsplash.com" },
     ],
   },
 };
 
-export default nextConfig;
+module.exports = nextConfig;

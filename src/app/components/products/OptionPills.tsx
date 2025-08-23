@@ -3,16 +3,25 @@
 import { memo } from "react";
 import clsx from "clsx";
 
-type Opt = { id: string; title: string; values: string[] };
+type OptionValueLike = string | { value?: string | null } | null | undefined;
+type Opt = { id: string; title: string; values: OptionValueLike[] };
+type VariantPick = { options?: Record<string, string>; in_stock?: boolean | null };
+
+function toStringValues(values?: OptionValueLike[]): string[] {
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((v) => (typeof v === "string" ? v : v?.value ?? ""))
+    .filter((v): v is string => !!v);
+}
 
 function isSelectable(
   optionTitle: string,
   value: string,
   selected: Record<string, string>,
-  variants: { options?: Record<string, string>; in_stock?: boolean | null }[]
+  variants: VariantPick[]
 ) {
   const next = { ...selected, [optionTitle]: value };
-  return variants.some((v) => {
+  return (variants || []).some((v) => {
     const opts = v.options || {};
     return Object.entries(next).every(([k, val]) => (val ? opts[k] === val : true));
   });
@@ -20,33 +29,36 @@ function isSelectable(
 
 export default memo(function OptionPills({
   option,
-  selected,
+  selected = {},
   setSelected,
-  variants,
+  variants = [],
   size = "sm",
-  showLabel = true,          // NEW: allow hiding the built-in label
-  className,                 // NEW: allow wrapper styling (e.g., overflow-x)
+  showLabel = true,
+  className,
 }: {
-  option: Opt;
-  selected: Record<string, string>;
+  option?: Opt;                            // tolerate missing
+  selected?: Record<string, string>;
   setSelected: (next: Record<string, string>) => void;
-  variants: { options?: Record<string, string>; in_stock?: boolean | null }[];
+  variants?: VariantPick[];
   size?: "sm" | "md";
   showLabel?: boolean;
   className?: string;
 }) {
+  if (!option) return null;
+
+  const values = toStringValues(option.values);
+  if (values.length === 0) return null;
+
   const current = selected[option.title] ?? "";
 
   return (
     <fieldset className={clsx(className)}>
       {showLabel && (
-        <legend className="mb-1 text-sm font-medium text-slate-800">
-          {option.title}
-        </legend>
+        <legend className="mb-1 text-sm font-medium text-slate-800">{option.title}</legend>
       )}
 
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={option.title}>
-        {option.values.map((val) => {
+        {values.map((val) => {
           const active = current === val;
           const canPick = isSelectable(option.title, val, selected, variants);
 
@@ -65,7 +77,6 @@ export default memo(function OptionPills({
               type="button"
               role="radio"
               aria-checked={active}
-              aria-pressed={active}
               disabled={!canPick}
               onClick={() => canPick && setSelected({ ...selected, [option.title]: val })}
               className={cls}

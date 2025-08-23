@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { UIProduct, UIVariant } from "@/types/product";
+import type { UIProduct } from "@/types/product";
 import { useCart } from "@/contexts/cart-context";
 import { toMajor } from "@/lib/money";
 import { useToast } from "@/components/ui/use-toast";
@@ -17,40 +17,117 @@ import BuyBox from "@/components/products/BuyBox";
 import StickyCtaBar from "@/components/products/StickyCtaBar";
 import NotifyMeDialog from "@/components/products/NotifyMeDialog";
 import dynamic from "next/dynamic";
+import { fixMediaUrl } from "@/lib/media";
 
-// Time/viewport dependent → no SSR
 const DeliveryETA = dynamic(() => import("@/components/products/DeliveryETA"), { ssr: false });
 
 type Props = { product: UIProduct };
 
+// ---------- Normalizers ----------
+
+type OptionValueLike = string | { value?: string | null } | null | undefined;
+
+function toStringValues(values?: OptionValueLike[]): string[] {
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((v) => (typeof v === "string" ? v : v?.value ?? ""))
+    .filter((v): v is string => !!v);
+}
+
+function buildUiOptions(p?: UIProduct) {
+  return (p?.options ?? []).map((o: any) => ({
+    id: o?.id ?? o?.title ?? Math.random().toString(36).slice(2),
+    title: o?.title ?? "",
+    values: toStringValues(o?.values),
+  }));
+}
+
+function pickPriceAmount(v: any): number | undefined {
+  // Medusa Store API with *variants.calculated_price
+  const cp = v?.calculated_price;
+  if (cp && typeof cp.calculated_amount === "number") return cp.calculated_amount;
+  // Fallbacks for older shapes
+  if (Array.isArray(v?.prices) && typeof v.prices[0]?.amount === "number") return v.prices[0].amount;
+  if (typeof v?.price === "number") return v.price;
+  return undefined;
+}
+
+function pickMrpAmount(v: any): number | undefined {
+  const cp = v?.calculated_price;
+  if (cp && typeof cp.original_amount === "number") return cp.original_amount;
+  if (typeof v?.mrp === "number") return v.mrp;
+  return undefined;
+}
+
+function pickCurrency(v: any): string {
+  const cp = v?.calculated_price;
+  return (
+    cp?.calculated_currency_code ||
+    v?.currency_code ||
+    v?.prices?.[0]?.currency_code ||
+    "INR"
+  ).toUpperCase();
+}
+
+function buildUiVariants(p?: UIProduct) {
+  return (p?.variants ?? []).map((v: any) => {
+    const optionsDict = Object.fromEntries(
+      (v?.options ?? [])
+        .map((ov: any) => {
+          const k = ov?.option?.title ?? ov?.title;
+          const val = typeof ov?.value === "string" ? ov.value : (ov?.value ?? "");
+          return k && val ? [k, val] : null;
+        })
+        .filter(Boolean) as [string, string][]
+    );
+
+    return {
+      id: v?.id,
+      options: optionsDict as Record<string, string>,
+      // stock flags (default to available if not specified)
+      in_stock: v?.in_stock ?? true,
+      manage_inventory: !!v?.manage_inventory,
+      allow_backorder: !!v?.allow_backorder,
+      // pricing derived from calculated_price
+      price: pickPriceAmount(v),
+      mrp: pickMrpAmount(v),
+      currency_code: pickCurrency(v),
+      sku: v?.sku as string | undefined,
+    };
+  });
+}
+
+// --------------------------------
+
 export default function PdpClient({ product }: Props) {
-  const { add, busy, subtotal } = useCart(); // subtotal is MAJOR units (₹)
+  const { add, busy, subtotal } = useCart();
   const { toast } = useToast();
 
-  // Use cart subtotal directly (MAJOR) so PDP progress bar matches cart
   const cartSubtotalMajor = subtotal ?? 0;
+
+  const uiOptions = useMemo(() => buildUiOptions(product), [product]);
+  const uiVariants = useMemo(() => buildUiVariants(product), [product]);
 
   // Initial option selection
   const initialSelection = useMemo(() => {
-    if (product?.variants?.[0]?.options) return { ...product.variants[0].options };
+    if (uiVariants?.[0]?.options) return { ...uiVariants[0].options };
     const obj: Record<string, string> = {};
-    (product?.options || []).forEach((o) => (obj[o.title] = o.values?.[0] ?? ""));
+    uiOptions.forEach((o) => (obj[o.title] = o.values?.[0] ?? ""));
     return obj;
-  }, [product]);
+  }, [uiOptions, uiVariants]);
 
   const [selected, setSelected] = useState<Record<string, string>>(initialSelection);
   const [qty, setQty] = useState(1);
 
   // Resolve selected variant
-  const selectedVariant: UIVariant | undefined = useMemo(() => {
-    const all = product?.variants || [];
-    if (!all.length) return undefined;
+  const selectedVariant = useMemo(() => {
+    if (!uiVariants.length) return undefined;
     return (
-      all.find((v) =>
+      uiVariants.find((v) =>
         Object.entries(v.options || {}).every(([k, val]) => selected[k] === val)
-      ) || all[0]
+      ) || uiVariants[0]
     );
-  }, [product?.variants, selected]);
+  }, [uiVariants, selected]);
 
   // Pricing (major units)
   const priceMinor = selectedVariant?.price ?? 0;
@@ -64,7 +141,7 @@ export default function PdpClient({ product }: Props) {
   const manufacturerName = product?.manufacturer?.name ?? null;
   const manufacturerLicense = product?.manufacturer?.license ?? null;
 
-  // State flags
+  // Flags
   const rxRequired = product?.rx_required === true;
 
   const outOfStock =
@@ -72,16 +149,16 @@ export default function PdpClient({ product }: Props) {
       selectedVariant?.in_stock === false &&
       !selectedVariant?.allow_backorder);
 
-  // Purchasability: price must exist and not OOS without backorder and not RX-required
+  // Purchasability
   const isPurchasable =
     selectedVariant?.price != null &&
     !outOfStock &&
     !rxRequired;
 
-  // Unit price hint from "Pack Size" like "10 Tablets"
+  // Unit price hint from "Pack Size"
   const packLabel =
-    selectedVariant?.options?.["Pack Size"] ||
-    product?.options?.find((o) => o.title === "Pack Size")?.values?.[0];
+    selectedVariant?.options?.["Pack Size"] ??
+    uiOptions.find((o) => o.title === "Pack Size")?.values?.[0];
   const packQty =
     typeof packLabel === "string" ? parseInt(packLabel.replace(/\D+/g, ""), 10) : NaN;
   const unitPriceText =
@@ -91,30 +168,30 @@ export default function PdpClient({ product }: Props) {
         )} / tablet`
       : null;
 
-  // === Analytics: view item (once) ===
+  // Analytics: view item
   const viewedRef = useRef(false);
   useEffect(() => {
     if (viewedRef.current) return;
     viewedRef.current = true;
 
-    const first = product.variants?.[0];
+    const first = uiVariants?.[0];
     const firstPriceMajor = typeof first?.price === "number" ? toMajor(first.price) : undefined;
 
     track("view_item", {
-      item_id: product.handle || product.slug || product.id,
+      item_id: (product as any).handle || (product as any).slug || product.id,
       item_name: product.title,
       price: firstPriceMajor,
       currency: (first?.currency_code || "INR").toUpperCase(),
     });
-  }, [product]);
+  }, [product, uiVariants]);
 
-  // === Analytics: variant selection (skip first render) ===
+  // Analytics: variant selection
   const prevVariantId = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!selectedVariant?.id) return;
     if (prevVariantId.current && prevVariantId.current !== selectedVariant.id) {
       track("select_variant", {
-        item_id: product.handle || product.slug || product.id,
+        item_id: (product as any).handle || (product as any).slug || product.id,
         variant_id: selectedVariant.id,
         price: priceMajor,
         currency,
@@ -123,11 +200,11 @@ export default function PdpClient({ product }: Props) {
     prevVariantId.current = selectedVariant.id;
   }, [selectedVariant?.id, product, priceMajor, currency]);
 
-  // Shared tracked add-to-cart
+  // Cart actions
   async function onAddTracked() {
     if (!selectedVariant || !isPurchasable) return;
     try {
-      await add(selectedVariant.id, Math.max(1, qty));
+      await add(selectedVariant.id!, Math.max(1, qty));
       track("add_to_cart", {
         item_id: selectedVariant.id,
         item_name: product.title,
@@ -144,7 +221,7 @@ export default function PdpClient({ product }: Props) {
     try {
       for (const id of ids) await add(id, 1);
       track("add_bundle_to_cart", {
-        base_item_id: selectedVariant?.id ?? product.variants?.[0]?.id ?? product.id,
+        base_item_id: selectedVariant?.id ?? uiVariants?.[0]?.id ?? product.id,
         bundle_ids: ids,
       });
       toast({ title: "Bundle added to cart" });
@@ -161,27 +238,22 @@ export default function PdpClient({ product }: Props) {
   }
 
   async function onNotifySubmit(payload: { email: string; phone?: string }) {
-    console.log("Notify request", {
-      productId: product.id,
-      variantId: selectedVariant?.id,
-      ...payload,
-    });
-    toast({
-      title: "We'll notify you",
-      description: "You’ll get an alert when it’s back in stock.",
-    });
+    console.log("Notify request", { productId: product.id, variantId: selectedVariant?.id, ...payload });
+    toast({ title: "We'll notify you", description: "You’ll get an alert when it’s back in stock." });
   }
+
+  const heroImage =
+    fixMediaUrl(product.images?.[0]?.url) ||
+    fixMediaUrl(product.thumbnail) ||
+    "/placeholder.svg";
 
   return (
     <div className="space-y-3">
       {/* Title + rating */}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h1 className="text-xl sm:text-2xl font-semibold leading-tight">
-            {product.title}
-          </h1>
+          <h1 className="text-xl sm:text-2xl font-semibold leading-tight">{product.title}</h1>
 
-          {/* Show rating only if present */}
           {typeof ratingValue === "number" && (
             <div className="inline-flex items-center gap-1 text-sm text-amber-700">
               <Stars value={ratingValue} size={14} />
@@ -194,9 +266,7 @@ export default function PdpClient({ product }: Props) {
           )}
         </div>
 
-        {product.subtitle && (
-          <p className="mt-0.5 text-slate-600 line-clamp-2">{product.subtitle}</p>
-        )}
+        {product.subtitle && <p className="mt-0.5 text-slate-600 line-clamp-2">{product.subtitle}</p>}
 
         {(selectedVariant?.sku || manufacturerName || manufacturerLicense) && (
           <p className="mt-0.5 text-xs text-slate-500">
@@ -217,10 +287,10 @@ export default function PdpClient({ product }: Props) {
         <PincodeCheck />
       </div>
 
-      {/* Pack Size */}
-      {!!product.options?.length && (
+      {/* Options */}
+      {!!uiOptions.length && (
         <div className="space-y-2">
-          {product.options.map((opt) => (
+          {uiOptions.map((opt) => (
             <div key={opt.id ?? opt.title} className="flex items-center gap-3">
               <div className="text-sm font-medium text-slate-800 shrink-0 min-w-[84px]">
                 {opt.title}
@@ -229,7 +299,7 @@ export default function PdpClient({ product }: Props) {
                 option={opt}
                 selected={selected}
                 setSelected={setSelected}
-                variants={product.variants || []}
+                variants={uiVariants}
                 size="sm"
                 showLabel={false}
                 className="overflow-x-auto no-scrollbar"
@@ -239,7 +309,7 @@ export default function PdpClient({ product }: Props) {
         </div>
       )}
 
-      {/* Buy Box — progress bar uses CART subtotal (MAJOR) + current line */}
+      {/* Buy Box */}
       <div id="buybox-root">
         <BuyBox
           priceMajor={priceMajor}
@@ -257,7 +327,6 @@ export default function PdpClient({ product }: Props) {
           returnText="Hassle-free 7-day returns"
           supportText="24/7 customer support"
           pickupText="Pickup available at nearby stores"
-          // NEW flags/handlers
           isPurchasable={isPurchasable}
           rxRequired={rxRequired}
           outOfStock={outOfStock}
@@ -281,11 +350,11 @@ export default function PdpClient({ product }: Props) {
       {/* FBT */}
       <FbtMini
         base={{
-          id: selectedVariant?.id || product.variants?.[0]?.id || product.id,
+          id: selectedVariant?.id || uiVariants?.[0]?.id || product.id,
           title: product.title,
           priceMajor,
           currency,
-          image: product.images?.[0]?.url || product.thumbnail || "/placeholder.svg",
+          image: heroImage,
         }}
         extras={[
           { id: "thermo-001", title: "Digital Thermometer", priceMajor: 249, currency, image: "/placeholder.svg", checked: true },
@@ -294,10 +363,10 @@ export default function PdpClient({ product }: Props) {
         onAddBundle={onAddBundle}
       />
 
-      {/* Sticky bottom CTA (appears after scrolling ~300px) */}
+      {/* Sticky bottom CTA */}
       <StickyCtaBar
         title={product.title}
-        image={product.images?.[0]?.url || product.thumbnail || "/placeholder.svg"}
+        image={heroImage}
         priceMajor={priceMajor}
         currency={currency}
         qty={qty}
