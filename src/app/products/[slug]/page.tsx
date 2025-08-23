@@ -1,8 +1,7 @@
-// src/app/products/[slug]/page.tsx
 import { notFound } from "next/navigation";
 import PdpClient from "./PdpClient";
 import { getDefaultRegionId } from "@/lib/region";
-import { fetchProductBySlug } from "@/lib/product-service"; // <-- use slug-smart fetch
+import { fetchProductBySlug } from "@/lib/product-service";
 
 import ImageGallery from "@/components/products/ImageGallery";
 import ProductDetailsSection from "@/components/products/ProductDetailsSection";
@@ -12,6 +11,7 @@ import BreadcrumbJsonLd from "./BreadcrumbJsonLd";
 import RelatedProductsLazy from "@/components/products/RelatedProductsLazy";
 import RecentlyViewed from "@/components/products/RecentlyViewed";
 
+export const runtime = "nodejs";          // ✅ ensure Node on Vercel
 export const dynamic = "force-dynamic";
 export const dynamicParams = true;
 
@@ -40,19 +40,26 @@ export default async function ProductPage({ params }: PageProps) {
   // Try with region for pricing, then fallback without region.
   let product = await fetchProductBySlug(slug, regionId);
   if (!product) product = await fetchProductBySlug(slug, null);
-  if (!product) return notFound();
+
+  if (!product) {
+    // TEMP: helpful while verifying in prod
+    console.error("PDP notFound", { slug, regionId });
+    return notFound();
+  }
 
   return (
     <section className="container mx-auto px-4 sm:px-6 py-6" style={{ ["--sticky-top" as any]: "96px" }}>
       <Breadcrumbs title={product.title} />
       <ProductJsonLd product={product} />
       <BreadcrumbJsonLd title={product.title} slug={product.handle || slug} />
+
       <div className="grid gap-6 lg:gap-8 md:grid-cols-2 items-start md:[&>*]:min-h-0">
         <div className="rounded-2xl border bg-white p-4 shadow-sm min-h-0">
           <div className="h-[46vh] min-h-[280px] sm:h-[52vh] lg:h-[560px] lg:max-h-[calc(100dvh-var(--sticky-top,96px)-32px)]">
             <ImageGallery images={product.images} slug={product.handle || slug} />
           </div>
         </div>
+
         <aside className="rounded-2xl border bg-white p-4 shadow-sm flex flex-col min-h-0 lg:sticky lg:top-[var(--sticky-top,96px)] lg:max-h-[calc(100dvh-var(--sticky-top,96px)-24px)] lg:overflow-y-auto">
           <PdpClient product={product} />
         </aside>

@@ -1,9 +1,9 @@
-// src/app/api/_probe/pdp/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getDefaultRegionId } from "@/lib/region";
 import { fetchProductBySlug } from "@/lib/product-service";
 import { MEDUSA_STORE_URL } from "@/lib/env";
 
+export const runtime = "nodejs";          // ✅
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
