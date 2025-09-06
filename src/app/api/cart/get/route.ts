@@ -2,55 +2,67 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { medusaFetch } from "@/lib/medusa-server";
+import { CART_COOKIE_NAME } from "@/lib/env";
+
+// Only request properties that exist in your Medusa Cart entity.
+// NOTE: Do NOT include "line_items.*" — it breaks Mikro-ORM validation.
+const SAFE_FIELDS = [
+  "id",
+  "region.id",
+  "region.currency_code",
+  "currency",
+  "currency_code",
+  // cart items
+  "items.id",
+  "items.title",
+  "items.thumbnail",
+  "items.quantity",
+  "items.unit_price",
+  "items.total",
+  "items.variant.id",
+  "items.variant.title",
+  // totals
+  "subtotal",
+  "shipping_total",
+  "tax_total",
+  "total",
+  // shipping methods (optional)
+  "shipping_methods.id",
+].join(",");
+
+async function fetchCartWithFields(cartId: string) {
+  const url = `/carts/${cartId}?fields=${encodeURIComponent(SAFE_FIELDS)}`;
+  const data = await medusaFetch<any>(url, { cache: "no-store" });
+  return data?.cart ?? data;
+}
+
+async function fetchCartRaw(cartId: string) {
+  // Fallback: no fields filter (maximum compatibility)
+  const data = await medusaFetch<any>(`/carts/${cartId}`, { cache: "no-store" });
+  return data?.cart ?? data;
+}
 
 export async function GET() {
+  const jar = await cookies();
+  const cartId = jar.get(CART_COOKIE_NAME)?.value;
+
+  if (!cartId) {
+    return NextResponse.json({ cart: null });
+  }
+
   try {
-    const jar: any = (cookies as any)();
-    const cartId: string | undefined =
-      jar.get("cart_id")?.value ||
-      jar.get("medusa_cart_id")?.value ||
-      jar.get("__cart_id__")?.value;
-
-    if (!cartId) return NextResponse.json({ cart: null });
-
-    // ⚠️ No 'payment_sessions.*' here. If you need sessions for UI, read them through payment_collection.*
-    const { cart } = await medusaFetch<{
-      cart: {
-        id: string;
-        email?: string | null;
-        region_id: string;
-        currency_code: string;
-        subtotal?: number | null;
-        total?: number | null;
-        shipping_total?: number | null;
-        tax_total?: number | null;
-        shipping_methods?: any[];
-        payment_collection?: {
-          id: string;
-          payment_sessions?: any[]; // included only if you add the fields below
-        };
-      };
-    }>(
-      `/carts/${cartId}` +
-        `?fields=` +
-        [
-          "id",
-          "email",
-          "region_id",
-          "currency_code",
-          "subtotal",
-          "total",
-          "shipping_total",
-          "tax_total",
-          "shipping_methods.*",
-          // If you want to surface sessions in UI, uncomment the two lines below:
-          // "payment_collection.id",
-          // "payment_collection.payment_sessions.*",
-        ].join(",")
-    );
-
+    const cart = await fetchCartWithFields(cartId);
     return NextResponse.json({ cart });
-  } catch (e: any) {
-    return NextResponse.json({ cart: null, error: e?.message || String(e) }, { status: 500 });
+  } catch (err) {
+    // If a fields validation error ever happens again, try without fields.
+    try {
+      const cart = await fetchCartRaw(cartId);
+      return NextResponse.json({ cart });
+    } catch (err2: any) {
+      return NextResponse.json(
+        { cart: null, error: err2?.message ?? String(err2) },
+        { status: 500 }
+      );
+    }
   }
 }

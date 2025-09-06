@@ -49,26 +49,36 @@ export type CartContextShape = {
 
 const CartContext = createContext<CartContextShape | undefined>(undefined);
 
+// In src/app/contexts/cart-context.tsx
 function normalizeCart(json: any | null): CartSnapshot | null {
   const cart = json?.cart ?? json;
   if (!cart) return null;
-  const items: CartItem[] = (cart.items || []).map((it: any) => ({
+
+  const rawItems = Array.isArray(cart.items) ? cart.items : [];
+  const items: CartItem[] = rawItems.map((it: any) => ({
     id: it.id,
     title: it.title,
-    quantity: it.quantity,
+    quantity: it.quantity ?? 0,
     unit_price: it.unit_price ?? 0,
-    total: it.total,
-    thumbnail: it.thumbnail ?? null,
-    variant_id: it.variant_id,
+    total: it.total ?? (it.unit_price ?? 0) * (it.quantity ?? 0),
+    thumbnail: it.thumbnail ?? it?.variant?.product?.thumbnail ?? null,
+    variant_id: it.variant_id ?? it?.variant?.id,
+    variant_title: it?.variant?.title,
   }));
+
   return {
     items,
-    count: items.reduce((s, i) => s + (i.quantity || 0), 0),
-    currency: cart?.region?.currency_code || cart?.currency_code || "inr",
+    count: items.reduce((sum, i) => sum + (i.quantity || 0), 0),
+    currency:
+      (cart?.region?.currency_code ||
+        cart?.currency_code ||
+        cart?.currency ||
+        "INR"
+      ).toUpperCase(),
     subtotal: cart?.subtotal ?? 0,
-    shipping: cart?.shipping_total ?? 0,
-    tax: cart?.tax_total ?? undefined,
-    total: cart?.total ?? 0,
+    shipping: cart?.shipping_total ?? cart?.shipping ?? 0,
+    tax: cart?.tax_total ?? cart?.tax ?? 0,
+    total: cart?.total ?? (cart?.subtotal ?? 0) + (cart?.shipping_total ?? 0) + (cart?.tax_total ?? 0),
   };
 }
 
