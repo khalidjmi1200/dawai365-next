@@ -24,10 +24,12 @@ export type CartItem = {
 export type CartSnapshot = {
   id: string;
   items: CartItem[];
-  subtotal: number;
-  shipping: number;
-  total: number;
-  currency: string; // e.g. "INR"
+  subtotal: number;   // minor
+  shipping: number;   // minor
+  tax: number;        // minor  <-- added
+  discount?: number;  // minor (optional)
+  total: number;      // minor
+  currency: string;   // e.g. "INR"
 };
 
 type Ctx = {
@@ -56,6 +58,8 @@ function normalizeCart(data: any): CartSnapshot | null {
     items: cart.items ?? [],
     subtotal: cart.subtotal ?? 0,
     shipping: cart.shipping_total ?? 0,
+    tax: cart.tax_total ?? 0,              // <-- added
+    discount: cart.discount_total ?? 0,    // (optional)
     total: cart.total ?? 0,
     currency: (cart.currency_code || cart.region?.currency_code || "INR").toUpperCase(),
   };
@@ -131,7 +135,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [guarded, ensureCart]
   );
 
-  // CHANGED: use POST (compat) instead of PATCH to avoid 405s
+  // Use POST for quantity updates (compat)
   const updateQty = useCallback(
     async (lineItemId: string, quantity: number) =>
       guarded(async () => {
