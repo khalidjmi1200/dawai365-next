@@ -59,7 +59,7 @@ export default function ShippingOptionsStep() {
           <div className="flex-1">
             <div className="font-medium">{opt.name}</div>
             <div className="text-sm opacity-80">
-              {typeof opt.amount === "number" ? (opt.amount / 100).toFixed(2) : "—"} {opt.currency?.toUpperCase?.() ?? ""}
+              {typeof opt.amount === "number" ? (opt.amount).toFixed(2) : "—"} {opt.currency?.toUpperCase?.() ?? ""}
             </div>
           </div>
         </label>

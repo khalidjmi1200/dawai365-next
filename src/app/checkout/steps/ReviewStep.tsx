@@ -3,9 +3,9 @@ import { useCart } from "@/contexts/cart-context";
 
 function formatMinor(n: number, currency = "INR") {
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format((n || 0) / 100);
+    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format((n || 0));
   } catch {
-    return ((n || 0) / 100).toFixed(2);
+    return ((n || 0)).toFixed(2);
   }
 }
 

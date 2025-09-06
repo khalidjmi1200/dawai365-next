@@ -4,7 +4,11 @@ import AutoRedirect from "./AutoRedirect";
 import PrintButton from "./PrintButton";
 import { CheckCircle2, Home } from "lucide-react";
 
-type Props = { params: { id: string }; searchParams?: { auto?: string; delay?: string } };
+type Props = {
+  // Next (latest) dynamic routes: params/searchParams are async
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ auto?: string; delay?: string }>;
+};
 
 // Currency formatting (assumes minor units)
 function money(minor: number, currency = "INR") {
@@ -34,9 +38,11 @@ function pickItemTotals(it: any) {
 }
 
 export default async function OrderPage({ params, searchParams }: Props) {
-  const id = params.id;
+  // ✅ await the route params per Next’s “sync dynamic APIs” rule
+  const { id } = await params;
+  const sp = (searchParams ? await searchParams : {}) as { auto?: string; delay?: string };
 
-  // fetch order (no fields first to avoid ORM proj errors; fallback to minimal)
+  // fetch order (no fields first to avoid ORM projection errors; fallback to minimal)
   let order: any = null;
   try {
     const d1 = await medusaFetch<any>(`/orders/${id}`, { cache: "no-store" });
@@ -78,8 +84,9 @@ export default async function OrderPage({ params, searchParams }: Props) {
     total: Number(order.total ?? order?.summary?.total ?? order?.totals?.total ?? 0),
   };
 
-  const auto = searchParams?.auto === "1" || searchParams?.auto === "true";
-  const delay = Number(searchParams?.delay) || 8;
+  // ✅ awaited above
+  const auto = sp.auto === "1" || sp.auto === "true";
+  const delay = Number(sp.delay) || 8;
 
   return (
     <div className="mx-auto max-w-5xl p-6 space-y-6">
@@ -103,7 +110,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
             <Home className="h-4 w-4" />
             Home
           </a>
-          {/* moved to client component to avoid server onClick */}
+          {/* Client component for printing */}
           <PrintButton />
         </div>
       </div>

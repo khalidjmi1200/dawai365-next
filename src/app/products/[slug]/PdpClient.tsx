@@ -332,7 +332,7 @@ export default function PdpClient({ product }: Props) {
           onAdd={onAddTracked}
           onBuyNow={isPurchasable ? () => {} : undefined} // TODO: add real buy-now flow
           baseSubtotalMajor={cartSubtotalMajor}
-          membershipPriceMajor={priceMajor > 0 ? Math.max(0, Math.round(priceMajor * 0.9 * 100) / 100) : 0}
+          membershipPriceMajor={priceMajor > 0 ? Math.max(0, Math.round(priceMajor * 0.9 * 100)) : 0}
           etaText="Instant delivery in 2–4h"
           codText="Cash on delivery available"
           returnText="Hassle-free 7-day returns"
