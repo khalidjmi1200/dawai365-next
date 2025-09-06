@@ -15,27 +15,25 @@ import React, {
 export type CartItem = {
   id: string;
   title: string;
-  quantity: number;
-  unit_price: number; // minor units (Medusa default)
-  total?: number;
   thumbnail?: string | null;
-  variant_id?: string;
+  variant_id?: string | null;
+  quantity: number;
+  unit_price: number; // minor units
 };
 
 export type CartSnapshot = {
+  id: string;
   items: CartItem[];
-  count: number;
-  currency: string;
   subtotal: number;
   shipping: number;
-  tax?: number;
   total: number;
+  currency: string; // e.g. "INR"
 };
 
-export type CartContextShape = {
+type Ctx = {
   cart: CartSnapshot | null;
   busy: boolean;
-  error?: string | null;
+  error: string | null;
   refresh: () => Promise<void>;
   add: (variantId: string, quantity?: number) => Promise<void>;
   updateQty: (lineItemId: string, quantity: number) => Promise<void>;
@@ -44,55 +42,49 @@ export type CartContextShape = {
   removeCoupon: () => Promise<void>;
   setContact: (email: string, phone?: string) => Promise<void>;
   setShippingAddress: (addr: Record<string, any>) => Promise<void>;
-  setBillingAddress: (addr: Record<string, any>) => Promise<void>;
+  setBillingAddress: (addr: Record<string, any> | { use_shipping: true }) => Promise<void>;
 };
 
-const CartContext = createContext<CartContextShape | undefined>(undefined);
+const CartContext = createContext<Ctx | null>(null);
 
-// In src/app/contexts/cart-context.tsx
-function normalizeCart(json: any | null): CartSnapshot | null {
-  const cart = json?.cart ?? json;
-  if (!cart) return null;
-
-  const rawItems = Array.isArray(cart.items) ? cart.items : [];
-  const items: CartItem[] = rawItems.map((it: any) => ({
-    id: it.id,
-    title: it.title,
-    quantity: it.quantity ?? 0,
-    unit_price: it.unit_price ?? 0,
-    total: it.total ?? (it.unit_price ?? 0) * (it.quantity ?? 0),
-    thumbnail: it.thumbnail ?? it?.variant?.product?.thumbnail ?? null,
-    variant_id: it.variant_id ?? it?.variant?.id,
-    variant_title: it?.variant?.title,
-  }));
-
+// ---------- Helpers ----------
+function normalizeCart(data: any): CartSnapshot | null {
+  const cart = data?.cart ?? data;
+  if (!cart?.id) return null;
   return {
-    items,
-    count: items.reduce((sum, i) => sum + (i.quantity || 0), 0),
-    currency:
-      (cart?.region?.currency_code ||
-        cart?.currency_code ||
-        cart?.currency ||
-        "INR"
-      ).toUpperCase(),
-    subtotal: cart?.subtotal ?? 0,
-    shipping: cart?.shipping_total ?? cart?.shipping ?? 0,
-    tax: cart?.tax_total ?? cart?.tax ?? 0,
-    total: cart?.total ?? (cart?.subtotal ?? 0) + (cart?.shipping_total ?? 0) + (cart?.tax_total ?? 0),
+    id: cart.id,
+    items: cart.items ?? [],
+    subtotal: cart.subtotal ?? 0,
+    shipping: cart.shipping_total ?? 0,
+    total: cart.total ?? 0,
+    currency: (cart.currency_code || cart.region?.currency_code || "INR").toUpperCase(),
   };
 }
 
+// ---------- Provider ----------
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(false);
 
+  // ensure we have a cart & cookie; also updates state
+  const ensureCart = useCallback(async () => {
+    const res = await fetch("/api/cart", { method: "POST" });
+    const data = await res.json();
+    setCart(normalizeCart(data));
+    return data;
+  }, []);
+
   const refresh = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/cart/get", { cache: "no-store" });
+      if (res.status === 404) {
+        await ensureCart();
+        return;
+      }
       const data = await res.json();
       setCart(normalizeCart(data));
     } catch (e: any) {
@@ -100,7 +92,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [ensureCart]);
 
   useEffect(() => {
     if (!mounted.current) {
@@ -111,7 +103,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const guarded = useCallback(
     async (fn: () => Promise<void>) => {
-      if (busy) return; // prevent double clicks
+      if (busy) return;
       setBusy(true);
       setError(null);
       try {
@@ -129,20 +121,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const add = useCallback(
     async (variantId: string, quantity = 1) =>
       guarded(async () => {
+        await ensureCart();
         await fetch("/api/cart/items", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ variant_id: variantId, quantity }),
         });
       }),
-    [guarded]
+    [guarded, ensureCart]
   );
 
+  // CHANGED: use POST (compat) instead of PATCH to avoid 405s
   const updateQty = useCallback(
     async (lineItemId: string, quantity: number) =>
       guarded(async () => {
         await fetch(`/api/cart/items/${lineItemId}`, {
-          method: "PATCH",
+          method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ quantity }),
         });
@@ -161,7 +155,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const applyCoupon = useCallback(
     async (code: string) =>
       guarded(async () => {
-        await fetch("/api/cart/discounts", {
+        await fetch(`/api/cart/discounts`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ code }),
@@ -173,7 +167,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const removeCoupon = useCallback(
     async () =>
       guarded(async () => {
-        await fetch("/api/cart/discounts", { method: "DELETE" });
+        await fetch(`/api/cart/discounts`, { method: "DELETE" });
       }),
     [guarded]
   );
@@ -181,7 +175,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const setContact = useCallback(
     async (email: string, phone?: string) =>
       guarded(async () => {
-        await fetch("/api/cart/contact", {
+        await fetch(`/api/cart/contact`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ email, phone }),
@@ -193,7 +187,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const setShippingAddress = useCallback(
     async (addr: Record<string, any>) =>
       guarded(async () => {
-        await fetch("/api/cart/shipping-address", {
+        await fetch(`/api/cart/address/shipping`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(addr),
@@ -203,9 +197,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const setBillingAddress = useCallback(
-    async (addr: Record<string, any>) =>
+    async (addr: Record<string, any> | { use_shipping: true }) =>
       guarded(async () => {
-        await fetch("/api/cart/billing-address", {
+        await fetch(`/api/cart/address/billing`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(addr),
@@ -214,7 +208,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [guarded]
   );
 
-  const value = useMemo<CartContextShape>(
+  const value = useMemo<Ctx>(
     () => ({
       cart,
       busy,

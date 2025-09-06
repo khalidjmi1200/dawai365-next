@@ -29,13 +29,13 @@ export default function ReviewStep() {
     <div className="mx-auto max-w-3xl p-4 space-y-3">
       <h2 className="text-xl font-semibold">Review</h2>
       <div className="border rounded p-3">
-        <div className="flex justify-between"><span>Subtotal</span><span>{((cart?.subtotal ?? 0) / 100).toFixed(2)}</span></div>
-        <div className="flex justify-between"><span>Shipping</span><span>{((cart?.shipping ?? 0) / 100).toFixed(2)}</span></div>
+        <div className="flex justify-between"><span>Subtotal</span><span>{((cart?.subtotal ?? 0)).toFixed(2)}</span></div>
+        <div className="flex justify-between"><span>Shipping</span><span>{((cart?.shipping ?? 0)).toFixed(2)}</span></div>
         {typeof cart?.tax === "number" && (
-          <div className="flex justify-between"><span>Tax (GST)</span><span>{((cart?.tax ?? 0) / 100).toFixed(2)}</span></div>
+          <div className="flex justify-between"><span>Tax (GST)</span><span>{((cart?.tax ?? 0)).toFixed(2)}</span></div>
         )}
         <div className="flex justify-between font-semibold border-t mt-2 pt-2">
-          <span>Total</span><span>{((cart?.total ?? 0) / 100).toFixed(2)}</span>
+          <span>Total</span><span>{((cart?.total ?? 0)).toFixed(2)}</span>
         </div>
       </div>
 

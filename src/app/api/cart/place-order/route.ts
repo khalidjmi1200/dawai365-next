@@ -1,70 +1,34 @@
 // src/app/api/cart/place-order/route.ts
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { medusaFetch } from "@/lib/medusa-server";
+import { cookies } from "next/headers"
+import { NextResponse } from "next/server"
+import { medusaFetch } from "@/lib/medusa-server"
+import { CART_COOKIE_NAME } from "@/lib/env"
 
-async function ensureAndSelect(cartId: string, preferred?: string) {
-  await medusaFetch(`/carts/${cartId}/payment-sessions`, { method: "POST", body: JSON.stringify({}) });
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
 
-  let provider_id = preferred;
-  if (!provider_id) {
-    const { cart } = await medusaFetch<{ cart: { region_id: string } }>(
-      `/carts/${cartId}?fields=id,region_id`
-    );
-    const { region } = await medusaFetch<{ region: { payment_providers?: { id: string }[] } }>(
-      `/regions/${cart.region_id}?fields=id,name,payment_providers.id`
-    );
-    const list = region?.payment_providers ?? [];
-    provider_id =
-      list.find((p) => p.id?.includes("system"))?.id ||
-      list.find((p) => p.id)?.id;
-    if (!provider_id) throw new Error("No payment providers configured for region");
-  }
-
-  await medusaFetch(`/carts/${cartId}/payment-session`, {
-    method: "POST",
-    body: JSON.stringify({ provider_id }),
-  });
-}
-
+/**
+ * POST /api/cart/place-order
+ * Proxies to Medusa v2: POST /store/carts/:id/complete
+ * Docs: completing the cart places the order after payment is ready. 
+ */
 export async function POST() {
+  const tag = "[api/cart/place-order]"
+  const jar = await cookies()
+  const cartId = jar.get(CART_COOKIE_NAME)?.value
+  if (!cartId) return NextResponse.json({ message: "no cart" }, { status: 400 })
+
   try {
-    const jar: any = (cookies as any)();
-    const cartId: string | undefined =
-      jar.get("cart_id")?.value ||
-      jar.get("medusa_cart_id")?.value ||
-      jar.get("__cart_id__")?.value;
-
-    if (!cartId) return NextResponse.json({ message: "No cart" }, { status: 400 });
-
-    const { cart } = await medusaFetch<{ cart: { id: string; region_id: string; shipping_methods?: any[] } }>(
-      `/carts/${cartId}?fields=id,region_id,shipping_methods.*`
-    );
-    if (!cart?.shipping_methods?.length) {
-      return NextResponse.json({ message: "Select a shipping option before placing order" }, { status: 400 });
-    }
-
-    await ensureAndSelect(cartId);
-
-    const completed = await medusaFetch<any>(`/carts/${cartId}/complete`, {
+    // Complete the cart → place order
+    const result = await medusaFetch<any>(`/carts/${cartId}/complete`, {
       method: "POST",
-      body: JSON.stringify({}),
-    });
+      body: JSON.stringify({}), // body required by some setups
+    })
 
-    const order =
-      completed?.order ??
-      (completed?.data?.type === "order" ? completed?.data : undefined) ??
-      completed;
-
-    if (!order?.id) {
-      return NextResponse.json({ message: "Payment requires action", data: completed }, { status: 202 });
-    }
-
-    return NextResponse.json({ order });
+    // Medusa returns either { type: 'order', order } or other payloads if async
+    return NextResponse.json(result)
   } catch (err: any) {
-    return NextResponse.json(
-      { message: "Failed to place order", details: err?.message || String(err) },
-      { status: 500 }
-    );
+    console.error(tag, { cartId, err: err?.message || String(err) })
+    return NextResponse.json({ message: err?.message || "failed to place order" }, { status: 400 })
   }
 }

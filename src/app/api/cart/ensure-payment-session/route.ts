@@ -1,93 +1,130 @@
-// Full file (Next 15+ safe, Medusa v1/v2 tolerant)
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { medusaFetch } from "@/lib/medusa-server";
+// src/app/api/cart/ensure-payment-session/route.ts
+// Robust v2 flow: ensure Payment Collection exists, then initialize a payment session.
+// Tries /payment-sessions first, then falls back to /sessions and /sessions/batch if needed.
 
-// Small helper – we always send JSON bodies
-function jsonBody(body?: any) {
-  return {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body ?? {}),
-  } as RequestInit;
-}
+import { cookies } from "next/headers"
+import { NextResponse } from "next/server"
+import { medusaFetch } from "@/lib/medusa-server"
+import { CART_COOKIE_NAME, MEDUSA_DEFAULT_PROVIDER_ID } from "@/lib/env"
 
-export async function POST(req: Request) {
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+// keep snapshot fields minimal (avoid legacy payment_session*)
+const SAFE_FIELDS = [
+  "id", "email", "currency_code",
+  "region.id","region.name","region.currency_code",
+  "shipping_address.*","billing_address.*","shipping_methods.*",
+  "items.id","items.title","items.thumbnail","items.quantity","items.variant_id","items.unit_price",
+  "subtotal","shipping_total","tax_total","discount_total","total",
+] as const
+const fields = `fields=${encodeURIComponent(SAFE_FIELDS.join(","))}`
+
+async function snapshot(cartId: string) {
   try {
-    // ✅ Next 15: cookies() must be awaited in route handlers
-    const jar = await cookies();
-
-    // Look for common cart cookie names you used elsewhere
-    const cartId =
-      jar.get("cart_id")?.value ??
-      jar.get("medusa_cart_id")?.value ??
-      jar.get("__cart_id__")?.value;
-
-    if (!cartId) {
-      return NextResponse.json({ ok: false, message: "No cart" }, { status: 400 });
-    }
-
-    const payload = (await req.json().catch(() => ({}))) as { provider_id?: string };
-
-    // Pull cart, ensure shipping is picked and fetch available providers from region
-    const cart = await medusaFetch<any>(
-      `/carts/${cartId}?fields=id,total,region.*,region.payment_providers.id,shipping_methods.*`
-    );
-
-    if (!Array.isArray(cart?.shipping_methods) || cart.shipping_methods.length === 0) {
-      return NextResponse.json(
-        { ok: false, message: "Select a shipping option before payment." },
-        { status: 400 }
-      );
-    }
-
-    // Choose provider: prefer the one UI passed, fall back to region’s first provider
-    const regionProviders: string[] =
-      cart?.region?.payment_providers?.map((p: any) => p?.id).filter(Boolean) ?? [];
-
-    const provider_id = payload.provider_id || regionProviders[0];
-
-    if (!provider_id) {
-      return NextResponse.json(
-        { ok: false, message: "No payment methods available for this region." },
-        { status: 400 }
-      );
-    }
-
-    // --- Medusa v1 compatibility (best-effort) -------------------------------
-    // Some backends expose these; others (v2) don’t. We try them but ignore 404s.
-    // 1) Create sessions for the chosen provider
-    try {
-      await medusaFetch(
-        `/carts/${cartId}/payment-sessions`,
-        jsonBody({ provider_id })
-      );
-    } catch (err: any) {
-      // ignore 404s / incompatible backends
-    }
-
-    // 2) Select the provider (v1). In v2, this route is typically a no-op or absent.
-    try {
-      await medusaFetch(
-        `/carts/${cartId}/payment-session`,
-        jsonBody({ provider_id })
-      );
-    } catch (err: any) {
-      // ignore 404s / incompatible backends
-    }
-    // -------------------------------------------------------------------------
-
-    // If we got here, we’ve ensured a provider is chosen and (where supported) sessions were created.
-    return NextResponse.json({ ok: true, provider_id });
-  } catch (err: any) {
-    // Surface a compact error
-    const msg =
-      typeof err?.message === "string" ? err.message : "Failed to ensure payment session";
-    return NextResponse.json({ ok: false, message: msg }, { status: 400 });
+    const d = await medusaFetch<any>(`/carts/${cartId}?${fields}`, { cache: "no-store" })
+    return d?.cart ?? d
+  } catch {
+    const d = await medusaFetch<any>(`/carts/${cartId}`, { cache: "no-store" })
+    return d?.cart ?? d
   }
 }
 
-// Optional: simple GET to help you sanity-check the route is wired
-export async function GET() {
-  return NextResponse.json({ ok: true, route: "/api/cart/ensure-payment-session" });
+async function getRegionProviders(regionId: string) {
+  const d = await medusaFetch<{ region: { payment_providers?: { id: string }[] } }>(
+    `/regions/${regionId}?fields=id,payment_providers.id`,
+    { cache: "no-store" }
+  )
+  return d?.region?.payment_providers ?? []
+}
+
+async function ensurePaymentCollection(cartId: string): Promise<string> {
+  // Try to create a payment collection for cart; if it already exists, read it
+  try {
+    const created = await medusaFetch<any>(`/payment-collections`, {
+      method: "POST",
+      body: JSON.stringify({ cart_id: cartId }),
+    })
+    return created?.payment_collection?.id || created?.id
+  } catch {
+    const data = await medusaFetch<any>(`/carts/${cartId}?fields=id,payment_collection.id`, { cache: "no-store" })
+    const cart = data?.cart ?? data
+    const pc = cart?.payment_collection
+    // Some builds may return an array — pick first truthy id
+    return (Array.isArray(pc) ? pc[0]?.id : pc?.id) as string
+  }
+}
+
+async function initPaymentSession(pcId: string, provider_id: string) {
+  // Preferred (v2.5+): /payment-sessions
+  try {
+    return await medusaFetch(`/payment-collections/${pcId}/payment-sessions`, {
+      method: "POST",
+      body: JSON.stringify({ provider_id }),
+    })
+  } catch (e: any) {
+    if ((e?.message || "").includes("404")) {
+      // Older variants: /sessions … and batch manager
+      try {
+        return await medusaFetch(`/payment-collections/${pcId}/sessions`, {
+          method: "POST",
+          body: JSON.stringify({ provider_id }),
+        })
+      } catch (e2: any) {
+        if ((e2?.message || "").includes("404")) {
+          // Last resort: manage multiple via batch & mark selected
+          return await medusaFetch(`/payment-collections/${pcId}/sessions/batch`, {
+            method: "POST",
+            body: JSON.stringify({ sessions: [{ provider_id, is_selected: true }] }),
+          })
+        }
+        throw e2
+      }
+    }
+    throw e
+  }
+}
+
+export async function POST(req: Request) {
+  const tag = "[api/cart/ensure-payment-session]"
+  const jar = await cookies()
+  const cartId = jar.get(CART_COOKIE_NAME)?.value
+  if (!cartId) return NextResponse.json({ message: "no cart" }, { status: 400 })
+
+  try {
+    const body = (await req.json().catch(() => ({}))) || {}
+    let provider_id: string | undefined = (body.provider_id || "").toString().trim() || undefined
+
+    // pick a provider if not provided: prefer manual/system; else first region provider; else env default
+    if (!provider_id) {
+      try {
+        const { cart } = await medusaFetch<any>(`/carts/${cartId}?fields=id,region.id`, { cache: "no-store" })
+        const regionId = cart?.region?.id
+        if (regionId) {
+          const providers = await getRegionProviders(regionId)
+          provider_id =
+            providers.find((p) => p.id?.includes("system"))?.id ||
+            providers.find((p) => p.id?.includes("manual"))?.id ||
+            providers[0]?.id ||
+            MEDUSA_DEFAULT_PROVIDER_ID
+        }
+      } catch {}
+    }
+    if (!provider_id) {
+      return NextResponse.json({ message: "no payment provider available in region" }, { status: 400 })
+    }
+
+    const pcId = await ensurePaymentCollection(cartId)
+    if (!pcId) return NextResponse.json({ message: "could not ensure payment collection" }, { status: 400 })
+
+    await initPaymentSession(pcId, provider_id)
+
+    // success
+    const res = NextResponse.json({ ok: true, cart_id: cartId, payment_collection_id: pcId, provider_id })
+    res.cookies.set(CART_COOKIE_NAME, cartId, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 })
+    return res
+  } catch (err: any) {
+    console.error(tag, { cartId, err: err?.message || String(err) })
+    return NextResponse.json({ message: err?.message || "failed to initialize payment" }, { status: 400 })
+  }
 }

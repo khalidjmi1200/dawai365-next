@@ -1,44 +1,57 @@
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
-import { medusaFetch } from "@/lib/medusa-server";
+// src/app/api/cart/contact/route.ts
+import { cookies } from "next/headers"
+import { NextResponse } from "next/server"
+import { medusaFetch } from "@/lib/medusa-server"
+import { CART_COOKIE_NAME } from "@/lib/env"
 
-const CART_COOKIE = "cart_id";
-export const dynamic = "force-dynamic";
+const FIELDS = [
+  "id","email","currency_code",
+  "region.id","region.name","region.currency_code",
+  "shipping_address.*","billing_address.*","shipping_methods.*",
+  "payment_session.*","payment_sessions.*","payment_collection.*",
+  "items.id","items.title","items.thumbnail","items.quantity","items.variant_id","items.unit_price",
+  "subtotal","shipping_total","tax_total","discount_total","total",
+] as const
+const fields = `fields=${encodeURIComponent(FIELDS.join(","))}`
 
-export async function POST(req: Request) {
+async function snapshot(cartId: string) {
   try {
-    const { email, phone } = await req.json().catch(() => ({}));
+    const d = await medusaFetch<any>(`/carts/${cartId}?${fields}`, { cache: "no-store" })
+    return d?.cart ?? d
+  } catch {
+    const d = await medusaFetch<any>(`/carts/${cartId}`, { cache: "no-store" })
+    return d?.cart ?? d
+  }
+}
 
-    if (!email || typeof email !== "string") {
-      return NextResponse.json({ message: "email required" }, { status: 400 });
-    }
+/**
+ * POST /api/cart/contact
+ * Body: { email: string, phone?: string, metadata?: Record<string, any> }
+ */
+export async function POST(req: Request) {
+  const tag = "[api/cart/contact]"
+  const jar = await cookies()
+  const cartId = jar.get(CART_COOKIE_NAME)?.value
+  if (!cartId) return NextResponse.json({ message: "no cart" }, { status: 400 })
 
-    const jar = await cookies();
-    const cartId = jar.get(CART_COOKIE)?.value;
-    if (!cartId) {
-      return NextResponse.json({ message: "no active cart" }, { status: 400 });
-    }
+  try {
+    const body = (await req.json().catch(() => ({}))) || {}
+    const email = (body.email || "").toString().trim()
+    if (!email) return NextResponse.json({ message: "email required" }, { status: 400 })
 
-    // IMPORTANT: medusaFetch already adds "/store", so DO NOT prefix with "/store" here.
-    // Load current cart to merge metadata safely
-    const current = await medusaFetch<{ cart: any }>(`/carts/${cartId}`);
+    const phone = (body.phone || "").toString().trim()
+    const metadata = body.metadata && typeof body.metadata === "object" ? { ...body.metadata } : {}
+    if (phone) (metadata as any).phone = phone
 
-    const metadata = {
-      ...(current.cart?.metadata || {}),
-      ...(phone ? { phone } : {}),
-    };
-
-    // Update cart email (+ optional phone in metadata)
-    const { cart } = await medusaFetch<{ cart: any }>(`/carts/${cartId}`, {
+    await medusaFetch(`/carts/${cartId}`, {
       method: "POST",
       body: JSON.stringify({ email, metadata }),
-    });
+    })
 
-    return NextResponse.json({ cart });
-  } catch (e: any) {
-    return NextResponse.json(
-      { message: e?.message || "failed to set contact" },
-      { status: 500 }
-    );
+    const cart = await snapshot(cartId)
+    return NextResponse.json({ cart, cart_id: cartId })
+  } catch (err: any) {
+    console.error(tag, { cartId, err: err?.message || String(err) })
+    return NextResponse.json({ message: err?.message || "failed to set contact" }, { status: 400 })
   }
 }

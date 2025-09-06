@@ -35,6 +35,10 @@ export const MEDUSA_AUTH_URL = stripSlash(
 export const AUTH_COOKIE_NAME = str(process.env.AUTH_COOKIE_NAME) || "d365_ct";
 export const CART_COOKIE_NAME = str(process.env.CART_COOKIE_NAME) || "cart_id";
 
+export const COOKIE_MAX_AGE_DAYS = Number(
+  process.env.NEXT_PUBLIC_CART_COOKIE_MAX_AGE_DAYS || 30
+)
+
 /** ---------- Payments (v2 helper) ---------- */
 const DEFAULT_PROVIDER_FALLBACK = "pp_system_default" as const;
 
