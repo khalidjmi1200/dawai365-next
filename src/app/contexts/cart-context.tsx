@@ -26,8 +26,8 @@ export type CartSnapshot = {
   items: CartItem[];
   subtotal: number;   // minor
   shipping: number;   // minor
-  tax: number;        // minor  <-- added
-  discount?: number;  // minor (optional)
+  tax: number;        // minor
+  discount?: number;  // minor
   total: number;      // minor
   currency: string;   // e.g. "INR"
 };
@@ -58,14 +58,26 @@ function normalizeCart(data: any): CartSnapshot | null {
     items: cart.items ?? [],
     subtotal: cart.subtotal ?? 0,
     shipping: cart.shipping_total ?? 0,
-    tax: cart.tax_total ?? 0,              // <-- added
-    discount: cart.discount_total ?? 0,    // (optional)
+    tax: cart.tax_total ?? 0,
+    discount: cart.discount_total ?? 0,
     total: cart.total ?? 0,
     currency: (cart.currency_code || cart.region?.currency_code || "INR").toUpperCase(),
   };
 }
 
-// ---------- Provider ----------
+// quick subtotal & total recompute for optimistic UI
+function recomputeTotals(prev: CartSnapshot): CartSnapshot {
+  const subtotal = (prev.items ?? []).reduce(
+    (s, it) => s + (Number(it.unit_price) || 0) * (Number(it.quantity) || 0),
+    0
+  );
+  const shipping = Number(prev.shipping) || 0;
+  const tax = Number(prev.tax) || 0;
+  const discount = Number(prev.discount) || 0;
+  const total = subtotal + shipping + tax - discount;
+  return { ...prev, subtotal, total };
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,7 +93,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/cart/get", { cache: "no-store" });
@@ -93,8 +104,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCart(normalizeCart(data));
     } catch (e: any) {
       setError(e?.message || "Failed to refresh cart");
-    } finally {
-      setBusy(false);
     }
   }, [ensureCart]);
 
@@ -105,6 +114,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh]);
 
+  // ---------- Actions ----------
   const guarded = useCallback(
     async (fn: () => Promise<void>) => {
       if (busy) return;
@@ -116,6 +126,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setError(e?.message || "Action failed");
       } finally {
         setBusy(false);
+        // reconcile from server
         await refresh();
       }
     },
@@ -135,10 +146,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [guarded, ensureCart]
   );
 
-  // Use POST for quantity updates (compat)
+  // ✅ Optimistic quantity update
   const updateQty = useCallback(
     async (lineItemId: string, quantity: number) =>
       guarded(async () => {
+        // optimistic local change
+        setCart((prev) => {
+          if (!prev) return prev;
+          const items = prev.items
+            .map((it) => (it.id === lineItemId ? { ...it, quantity } : it))
+            .filter((it) => (it.id === lineItemId ? quantity > 0 : true));
+          return recomputeTotals({ ...prev, items });
+        });
+
+        // server commit
         await fetch(`/api/cart/items/${lineItemId}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -148,9 +169,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [guarded]
   );
 
+  // ✅ Optimistic remove
   const remove = useCallback(
     async (lineItemId: string) =>
       guarded(async () => {
+        setCart((prev) => {
+          if (!prev) return prev;
+          const items = prev.items.filter((it) => it.id !== lineItemId);
+          return recomputeTotals({ ...prev, items });
+        });
+
         await fetch(`/api/cart/items/${lineItemId}`, { method: "DELETE" });
       }),
     [guarded]
