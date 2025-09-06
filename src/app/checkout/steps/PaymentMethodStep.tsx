@@ -1,3 +1,4 @@
+// src/app/checkout/steps/PaymentMethodStep.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -25,41 +26,37 @@ export default function PaymentMethodStep() {
     (async () => {
       setLoading(true);
       try {
-        const payload = await fetchJSON<{ mode: "cart" | "collection"; options: Option[] }>("/api/cart/payment-options");
+        // Your existing API that lists providers from the region/cart
+        const payload = await fetchJSON<{ options: Option[] }>("/api/cart/payment-options");
         const opts = Array.isArray(payload?.options) ? payload.options : [];
         if (!live) return;
         setOptions(opts);
         if (opts.length === 1) setSelected(opts[0].id);
       } catch (e) {
-        console.error("[PaymentMethodStep] load options failed:", e);
         if (live) setOptions([]);
       } finally {
         if (live) setLoading(false);
       }
     })();
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, []);
 
   const onContinue = async () => {
     if (!selected) return;
     setBusy(true);
     try {
-      // Initialize sessions for chosen provider (works in v1 & v2)
-      await fetchJSON("/api/cart/payment-sessions", {
+      // ✅ ensure sessions on cart & select provider
+      await fetchJSON("/api/cart/ensure-payment-session", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ provider_id: selected }),
       });
-      // Select for v1 (v2 route is a no-op and returns 200)
-      await fetchJSON("/api/cart/payment-session", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider_id: selected }),
-      });
+
       await refresh();
-      router.push("/checkout?step=review");
+      router.push("/checkout/review");
     } catch (e: any) {
-      console.error("[PaymentMethodStep] init/select failed:", e);
       alert(e?.message || "Could not initialize payment");
     } finally {
       setBusy(false);
@@ -70,7 +67,7 @@ export default function PaymentMethodStep() {
   if (!options.length) {
     return (
       <div className="p-4 text-sm text-slate-600">
-        No payment methods available. Install/configure a payment provider in Medusa (e.g., Stripe) or set <code>NEXT_PUBLIC_PAYMENT_CHOICES</code>.
+        No payment methods available for this region. Configure one in Medusa (e.g., Stripe) or enable the Manual/System provider.
       </div>
     );
   }

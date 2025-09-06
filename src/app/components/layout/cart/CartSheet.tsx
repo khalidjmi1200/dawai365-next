@@ -4,14 +4,20 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Minus, Plus, Trash2, X, BadgePercent } from "lucide-react";
-import { useCart } from "@/contexts/cart-context";
 import FreeShippingBar from "@/components/layout/shared/FreeShippingBar";
-import { FREE_SHIP_THRESHOLD_MAJOR } from "@/config/store"; // ✅ single source of truth
+import { FREE_SHIP_THRESHOLD_MAJOR } from "@/config/store";
+import { useCart } from "@/contexts/cart-context";
+
+type Props = {
+  open: boolean;                 // <-- pass from header/cart button
+  onClose: () => void;           // <-- pass from header/cart button
+  nonBlocking?: boolean;
+};
 
 const XSELL: Array<{
   id: string;
   title: string;
-  price: number;
+  price: number;     // MAJOR units (₹)
   img: string;
   variantId: string;
 }> = [
@@ -31,20 +37,23 @@ const XSELL: Array<{
   },
 ];
 
-export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boolean }) {
-  const {
-    items,
-    subtotal,
-    shipping,
-    total,
-    format,
-    open,
-    closeCart,
-    updateQty,
-    remove,
-    busy,
-    add,
-  } = useCart();
+// Minor (paise) -> currency string
+function formatMinor(n: number, currency = "INR") {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(n);
+  } catch {
+    return (n).toFixed(2);
+  }
+}
+
+export default function CartSheet({ open, onClose, nonBlocking = false }: Props) {
+  const { cart, busy, add, updateQty, remove } = useCart();
+
+  const items = cart?.items ?? [];
+  const subtotalMinor = cart?.subtotal ?? 0;
+  const shippingMinor = cart?.shipping ?? 0;
+  const totalMinor = cart?.total ?? 0;
+  const currency = (cart?.currency || "INR").toUpperCase();
 
   const inc = (id: string, q: number) => updateQty(id, q + 1);
   const dec = (id: string, q: number) => (q <= 1 ? remove(id) : updateQty(id, q - 1));
@@ -56,7 +65,7 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
       {/* Backdrop */}
       <div
         className={`absolute inset-0 bg-black/40 ${nonBlocking ? "pointer-events-none" : ""}`}
-        onClick={nonBlocking ? undefined : closeCart}
+        onClick={nonBlocking ? undefined : onClose}
       />
       {/* Panel */}
       <aside className="pointer-events-auto absolute right-0 top-0 h-full w-[92%] sm:w-[420px] bg-white shadow-xl grid grid-rows-[auto,auto,auto,1fr,auto]">
@@ -67,7 +76,7 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
               {items.length} item{items.length !== 1 ? "s" : ""}
             </span>
           </div>
-          <button aria-label="Close" onClick={closeCart}>
+          <button aria-label="Close" onClick={onClose}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -85,9 +94,9 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
         {/* Free shipping progress — shared with PDP */}
         <div className="px-4 pt-3">
           <FreeShippingBar
-            subtotalMajor={subtotal}
-            thresholdMajor={FREE_SHIP_THRESHOLD_MAJOR} // ✅ shared constant
-            format={format}
+            subtotalMajor={subtotalMinor}
+            thresholdMajor={FREE_SHIP_THRESHOLD_MAJOR}
+            format={(n: number) => formatMinor(Math.round(n * 100), currency)}
           />
         </div>
 
@@ -122,7 +131,9 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500">{format(it.unit_price)} each</div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {formatMinor(it.unit_price, currency)} each
+                  </div>
 
                   <div className="mt-2 flex items-center justify-between">
                     <div className="inline-flex items-center rounded-lg border border-slate-200">
@@ -146,7 +157,9 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
                         <Plus className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="text-sm font-bold">{format(it.unit_price * it.quantity)}</div>
+                    <div className="text-sm font-bold">
+                      {formatMinor(it.unit_price * it.quantity, currency)}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -164,7 +177,10 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
                       <Image src={xs.img} alt={xs.title} fill sizes="160px" className="object-cover" />
                     </div>
                     <div className="mt-2 truncate text-xs font-medium">{xs.title}</div>
-                    <div className="text-xs text-neutral-600">{format(xs.price)}</div>
+                    <div className="text-xs text-neutral-600">
+                      {/* xs.price is MAJOR; convert to minor for formatting */}
+                      {formatMinor(Math.round(xs.price * 100), currency)}
+                    </div>
                     <button
                       className="mt-2 w-full rounded-lg border px-2 py-1 text-xs font-semibold hover:bg-slate-50 disabled:opacity-60"
                       onClick={() => add(xs.variantId, 1)}
@@ -183,28 +199,30 @@ export default function CartSheet({ nonBlocking = false }: { nonBlocking?: boole
         <div className="border-t p-4 space-y-3">
           <div className="flex items-center justify-between text-sm">
             <span className="text-slate-600">Subtotal</span>
-            <span className="font-semibold">{format(subtotal)}</span>
+            <span className="font-semibold">{formatMinor(subtotalMinor, currency)}</span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <span className="text-slate-600">Shipping</span>
-            <span className="font-semibold">{shipping === 0 ? "Free" : format(shipping)}</span>
+            <span className="font-semibold">
+              {shippingMinor === 0 ? "Free" : formatMinor(shippingMinor, currency)}
+            </span>
           </div>
           <div className="flex items-center justify-between text-base">
             <span className="font-bold">Total</span>
-            <span className="font-extrabold">{format(total)}</span>
+            <span className="font-extrabold">{formatMinor(totalMinor, currency)}</span>
           </div>
 
           <div className="flex gap-2 pt-2">
             <button
               className="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              onClick={closeCart}
+              onClick={onClose}
             >
               Continue Shopping
             </button>
             <Link
               href="/checkout"
               className="flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white text-center hover:bg-emerald-700"
-              onClick={closeCart}
+              onClick={onClose}
             >
               Checkout
             </Link>

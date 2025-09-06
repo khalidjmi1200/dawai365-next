@@ -51,7 +51,7 @@ export default function ProductCard({
             style: "currency",
             currency: currency_code || "INR",
             maximumFractionDigits: 0,
-          }).format(price / 100)}
+          }).format(price)}
         </div>
       )}
 

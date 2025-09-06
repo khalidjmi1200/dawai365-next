@@ -1,52 +1,56 @@
 // src/app/api/cart/get/route.ts
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { medusaFetch } from "@/lib/medusa-server";
 
-const CART_COOKIE = "cart_id";
-
 export async function GET() {
-  const jar = await cookies();
-  const cartId = jar.get(CART_COOKIE)?.value;
-
-  if (!cartId) {
-    // create a new empty cart for the session so the app remains consistent
-    const { regions } = await medusaFetch<{ regions: { id: string }[] }>("/regions");
-    const regionId = regions?.[0]?.id;
-    if (!regionId) return NextResponse.json({ cart: null });
-
-    const { cart } = await medusaFetch<{ cart: { id: string } }>("/carts", {
-      method: "POST",
-      body: JSON.stringify({ region_id: regionId }),
-    });
-
-    const res = NextResponse.json({ cart: null }); // keep UI logic simple; we’ll hydrate on next mutation
-    res.cookies.set(CART_COOKIE, cart.id, {
-      httpOnly: true, path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 30,
-    });
-    return res;
-  }
-
   try {
-    const { cart } = await medusaFetch<{ cart: any }>(`/carts/${cartId}`, { cache: "no-store" });
+    const jar: any = (cookies as any)();
+    const cartId: string | undefined =
+      jar.get("cart_id")?.value ||
+      jar.get("medusa_cart_id")?.value ||
+      jar.get("__cart_id__")?.value;
+
+    if (!cartId) return NextResponse.json({ cart: null });
+
+    // ⚠️ No 'payment_sessions.*' here. If you need sessions for UI, read them through payment_collection.*
+    const { cart } = await medusaFetch<{
+      cart: {
+        id: string;
+        email?: string | null;
+        region_id: string;
+        currency_code: string;
+        subtotal?: number | null;
+        total?: number | null;
+        shipping_total?: number | null;
+        tax_total?: number | null;
+        shipping_methods?: any[];
+        payment_collection?: {
+          id: string;
+          payment_sessions?: any[]; // included only if you add the fields below
+        };
+      };
+    }>(
+      `/carts/${cartId}` +
+        `?fields=` +
+        [
+          "id",
+          "email",
+          "region_id",
+          "currency_code",
+          "subtotal",
+          "total",
+          "shipping_total",
+          "tax_total",
+          "shipping_methods.*",
+          // If you want to surface sessions in UI, uncomment the two lines below:
+          // "payment_collection.id",
+          // "payment_collection.payment_sessions.*",
+        ].join(",")
+    );
+
     return NextResponse.json({ cart });
   } catch (e: any) {
-    // if this ID is invalid on Medusa (e.g., 404), re-init the cookie quietly
-    try {
-      const { regions } = await medusaFetch<{ regions: { id: string }[] }>("/regions");
-      const regionId = regions?.[0]?.id;
-      if (regionId) {
-        const { cart } = await medusaFetch<{ cart: { id: string } }>("/carts", {
-          method: "POST",
-          body: JSON.stringify({ region_id: regionId }),
-        });
-        const res = NextResponse.json({ cart: null });
-        res.cookies.set(CART_COOKIE, cart.id, {
-          httpOnly: true, path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 30,
-        });
-        return res;
-      }
-    } catch {}
-    return NextResponse.json({ cart: null });
+    return NextResponse.json({ cart: null, error: e?.message || String(e) }, { status: 500 });
   }
 }

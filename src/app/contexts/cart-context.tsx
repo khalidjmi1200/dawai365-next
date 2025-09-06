@@ -1,198 +1,245 @@
-// src/app/contexts/cart-context.tsx
 "use client";
 
-import {
+import React, {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { toMajor, formatMoney as fmt } from "@/lib/money";
 
 // ---------- Types ----------
-type CartItem = {
-  id: string;                 // Medusa line item id
+export type CartItem = {
+  id: string;
   title: string;
   quantity: number;
-  unit_price: number;         // MAJOR units after normalization
+  unit_price: number; // minor units (Medusa default)
+  total?: number;
   thumbnail?: string | null;
   variant_id?: string;
 };
 
-type CartSnapshot = {
-  id: string;
-  items: CartItem[];
-  region?: { currency_code: string };
-  subtotal?: number;          // MAJOR units
-  shipping_total?: number;    // MAJOR units
-  total?: number;             // MAJOR units
-};
-
-type CartCtx = {
-  cart: CartSnapshot | null;
+export type CartSnapshot = {
   items: CartItem[];
   count: number;
   currency: string;
   subtotal: number;
   shipping: number;
+  tax?: number;
   total: number;
+};
 
-  // drawer controls
-  open: boolean;
-  openCart: () => void;
-  closeCart: () => void;
-
+export type CartContextShape = {
+  cart: CartSnapshot | null;
   busy: boolean;
-
-  // actions
+  error?: string | null;
   refresh: () => Promise<void>;
-  add: (variant_id: string, quantity?: number) => Promise<void>;
+  add: (variantId: string, quantity?: number) => Promise<void>;
   updateQty: (lineItemId: string, quantity: number) => Promise<void>;
   remove: (lineItemId: string) => Promise<void>;
-
-  // formatting (expects MAJOR units)
-  format: (amountMajor: number) => string;
+  applyCoupon: (code: string) => Promise<void>;
+  removeCoupon: () => Promise<void>;
+  setContact: (email: string, phone?: string) => Promise<void>;
+  setShippingAddress: (addr: Record<string, any>) => Promise<void>;
+  setBillingAddress: (addr: Record<string, any>) => Promise<void>;
 };
 
-// ---------- Context ----------
-const Ctx = createContext<CartCtx | null>(null);
+const CartContext = createContext<CartContextShape | undefined>(undefined);
 
-export const useCart = () => {
-  const ctx = useContext(Ctx);
-  if (!ctx) throw new Error("useCart must be used within <CartProvider>");
-  return ctx;
-};
-
-// ---------- Helpers ----------
-function normalizeCart(raw: any | null): CartSnapshot | null {
-  if (!raw) return null;
-
-  const items = (raw.items ?? []).map((it: any) => ({
-    ...it,
-    unit_price: toMajor(it.unit_price), // normalize minor → major once
-  })) as CartItem[];
-
+function normalizeCart(json: any | null): CartSnapshot | null {
+  const cart = json?.cart ?? json;
+  if (!cart) return null;
+  const items: CartItem[] = (cart.items || []).map((it: any) => ({
+    id: it.id,
+    title: it.title,
+    quantity: it.quantity,
+    unit_price: it.unit_price ?? 0,
+    total: it.total,
+    thumbnail: it.thumbnail ?? null,
+    variant_id: it.variant_id,
+  }));
   return {
-    ...raw,
     items,
-    subtotal: toMajor(raw.subtotal),
-    shipping_total: toMajor(raw.shipping_total),
-    total: toMajor(raw.total),
+    count: items.reduce((s, i) => s + (i.quantity || 0), 0),
+    currency: cart?.region?.currency_code || cart?.currency_code || "inr",
+    subtotal: cart?.subtotal ?? 0,
+    shipping: cart?.shipping_total ?? 0,
+    tax: cart?.tax_total ?? undefined,
+    total: cart?.total ?? 0,
   };
 }
 
-// ---------- Provider ----------
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartSnapshot | null>(null);
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const currency = cart?.region?.currency_code?.toUpperCase() || "INR";
-  const format = useCallback(
-    (amountMajor: number) => fmt(amountMajor ?? 0, currency),
-    [currency]
-  );
-
-  const openCart = useCallback(() => setOpen(true), []);
-  const closeCart = useCallback(() => setOpen(false), []);
+  const [error, setError] = useState<string | null>(null);
+  const mounted = useRef(false);
 
   const refresh = useCallback(async () => {
+    setBusy(true);
+    setError(null);
     try {
-      const r = await fetch("/api/cart/get", { cache: "no-store" });
-      if (!r.ok) return;
-      const { cart: raw } = await r.json();
-      setCart(normalizeCart(raw));
-    } catch {
-      // swallow for now
+      const res = await fetch("/api/cart/get", { cache: "no-store" });
+      const data = await res.json();
+      setCart(normalizeCart(data));
+    } catch (e: any) {
+      setError(e?.message || "Failed to refresh cart");
+    } finally {
+      setBusy(false);
     }
   }, []);
 
-  // init cart (sets cookie if missing) & hydrate state
   useEffect(() => {
-    (async () => {
-      try {
-        await fetch("/api/cart/init", { method: "POST" });
-      } finally {
-        await refresh();
-      }
-    })();
+    if (!mounted.current) {
+      mounted.current = true;
+      void refresh();
+    }
   }, [refresh]);
 
-  const add = useCallback(
-    async (variant_id: string, quantity = 1) => {
+  const guarded = useCallback(
+    async (fn: () => Promise<void>) => {
+      if (busy) return; // prevent double clicks
       setBusy(true);
+      setError(null);
       try {
-        const r = await fetch("/api/cart/items", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ variant_id, quantity }),
-        });
-        const data = await r.json();
-        setCart(normalizeCart(data.cart));
-        openCart(); // open drawer only on add-to-cart
+        await fn();
+      } catch (e: any) {
+        setError(e?.message || "Action failed");
       } finally {
         setBusy(false);
+        await refresh();
       }
     },
-    [openCart]
+    [busy, refresh]
   );
 
-  const updateQty = useCallback(async (lineItemId: string, quantity: number) => {
-    setBusy(true);
-    try {
-      const r = await fetch(`/api/cart/items/${lineItemId}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ quantity }),
-      });
-      const data = await r.json();
-      setCart(normalizeCart(data.cart));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const add = useCallback(
+    async (variantId: string, quantity = 1) =>
+      guarded(async () => {
+        await fetch("/api/cart/items", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ variant_id: variantId, quantity }),
+        });
+      }),
+    [guarded]
+  );
 
-  const remove = useCallback(async (lineItemId: string) => {
-    setBusy(true);
-    try {
-      const r = await fetch(`/api/cart/items/${lineItemId}`, { method: "DELETE" });
-      const data = await r.json();
-      setCart(normalizeCart(data.cart));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const updateQty = useCallback(
+    async (lineItemId: string, quantity: number) =>
+      guarded(async () => {
+        await fetch(`/api/cart/items/${lineItemId}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ quantity }),
+        });
+      }),
+    [guarded]
+  );
 
-  const items = (cart?.items ?? []) as CartItem[];
-  const count = useMemo(() => items.reduce((n, it) => n + (it.quantity ?? 0), 0), [items]);
+  const remove = useCallback(
+    async (lineItemId: string) =>
+      guarded(async () => {
+        await fetch(`/api/cart/items/${lineItemId}`, { method: "DELETE" });
+      }),
+    [guarded]
+  );
 
-  // totals already in MAJOR units
-  const subtotal =
-    cart?.subtotal ?? items.reduce((s, it) => s + it.unit_price * it.quantity, 0);
-  const shipping = cart?.shipping_total ?? 0;
-  const total = cart?.total ?? subtotal + shipping;
+  const applyCoupon = useCallback(
+    async (code: string) =>
+      guarded(async () => {
+        await fetch("/api/cart/discounts", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+      }),
+    [guarded]
+  );
 
-  const value: CartCtx = {
-    cart,
-    items,
-    count,
-    currency,
-    subtotal,
-    shipping,
-    total,
-    open,
-    openCart,
-    closeCart,
-    busy,
-    refresh,
-    add,
-    updateQty,
-    remove,
-    format,
-  };
+  const removeCoupon = useCallback(
+    async () =>
+      guarded(async () => {
+        await fetch("/api/cart/discounts", { method: "DELETE" });
+      }),
+    [guarded]
+  );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const setContact = useCallback(
+    async (email: string, phone?: string) =>
+      guarded(async () => {
+        await fetch("/api/cart/contact", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email, phone }),
+        });
+      }),
+    [guarded]
+  );
+
+  const setShippingAddress = useCallback(
+    async (addr: Record<string, any>) =>
+      guarded(async () => {
+        await fetch("/api/cart/shipping-address", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(addr),
+        });
+      }),
+    [guarded]
+  );
+
+  const setBillingAddress = useCallback(
+    async (addr: Record<string, any>) =>
+      guarded(async () => {
+        await fetch("/api/cart/billing-address", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(addr),
+        });
+      }),
+    [guarded]
+  );
+
+  const value = useMemo<CartContextShape>(
+    () => ({
+      cart,
+      busy,
+      error,
+      refresh,
+      add,
+      updateQty,
+      remove,
+      applyCoupon,
+      removeCoupon,
+      setContact,
+      setShippingAddress,
+      setBillingAddress,
+    }),
+    [
+      cart,
+      busy,
+      error,
+      refresh,
+      add,
+      updateQty,
+      remove,
+      applyCoupon,
+      removeCoupon,
+      setContact,
+      setShippingAddress,
+      setBillingAddress,
+    ]
+  );
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+}
+
+export function useCart() {
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error("useCart must be used within <CartProvider>");
+  return ctx;
 }

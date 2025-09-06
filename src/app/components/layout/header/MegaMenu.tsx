@@ -281,7 +281,7 @@ export default function MegaMenu() {
                             style: "currency",
                             currency: p.currency_code || "INR",
                             maximumFractionDigits: 0,
-                          }).format(p.price / 100)}
+                          }).format(p.price)}
                         </div>
                       )}
                       <div className="mt-3 h-8 w-full rounded-lg bg-emerald-600/10 text-emerald-800 grid place-items-center text-sm font-semibold">

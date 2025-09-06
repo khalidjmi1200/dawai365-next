@@ -1,6 +1,6 @@
 export function toMajor(minor?: number | null): number {
   if (minor == null) return 0;
-  return Math.round(minor) / 100;
+  return Math.round(minor);
 }
 
 export function formatMoney(amountMajor: number, currency = "INR", locale?: string) {

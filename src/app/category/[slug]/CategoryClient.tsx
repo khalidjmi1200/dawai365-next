@@ -20,7 +20,7 @@ export default function CategoryClient({ items }: Props) {
     if (!prices.length) return { minBoundRs: 0, maxBoundRs: 0 };
     const min = Math.min(...prices);
     const max = Math.max(...prices);
-    return { minBoundRs: Math.floor(min / 100), maxBoundRs: Math.ceil(max / 100) };
+    return { minBoundRs: Math.floor(min), maxBoundRs: Math.ceil(max) };
   }, [items]);
 
   // --- Derived results ---
@@ -39,10 +39,10 @@ export default function CategoryClient({ items }: Props) {
 
     // Price range (if set)
     if (priceMin != null) {
-      res = res.filter((p) => p.price == null || p.price / 100 >= priceMin);
+      res = res.filter((p) => p.price == null || p.price  >= priceMin);
     }
     if (priceMax != null) {
-      res = res.filter((p) => p.price == null || p.price / 100 <= priceMax);
+      res = res.filter((p) => p.price == null || p.price <= priceMax);
     }
 
     // Sort

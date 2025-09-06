@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UIProduct } from "@/types/product";
-import { useCart } from "@/contexts/cart-context";
+import { useCart } from "@/contexts/cart-context"; // <- matches our context export
 import { toMajor } from "@/lib/money";
 import { useToast } from "@/components/ui/use-toast";
 import { track } from "@/lib/analytics";
@@ -82,7 +82,7 @@ function buildUiVariants(p?: UIProduct) {
     );
 
     return {
-      id: v?.id,
+      id: v?.id as string | undefined,
       options: optionsDict as Record<string, string>,
       // stock flags (default to available if not specified)
       in_stock: v?.in_stock ?? true,
@@ -100,10 +100,11 @@ function buildUiVariants(p?: UIProduct) {
 // --------------------------------
 
 export default function PdpClient({ product }: Props) {
-  const { add, busy, subtotal } = useCart();
+  const { cart, add, busy } = useCart(); // <— cart comes from context
   const { toast } = useToast();
 
-  const cartSubtotalMajor = subtotal ?? 0;
+  // cart subtotal shown in BuyBox (major units)
+  const cartSubtotalMajor = toMajor(cart?.subtotal ?? 0);
 
   const uiOptions = useMemo(() => buildUiOptions(product), [product]);
   const uiVariants = useMemo(() => buildUiVariants(product), [product]);
@@ -144,13 +145,17 @@ export default function PdpClient({ product }: Props) {
   // Flags
   const rxRequired = product?.rx_required === true;
 
+  // out-of-stock logic:
+  // - If inventory is managed and in_stock is false and backorder not allowed -> out
+  // - If inventory not managed, treat as purchasable by default (unless you want to gate it)
   const outOfStock =
-    !!(selectedVariant?.manage_inventory &&
-      selectedVariant?.in_stock === false &&
-      !selectedVariant?.allow_backorder);
+    !!selectedVariant?.manage_inventory &&
+    selectedVariant?.in_stock === false &&
+    !selectedVariant?.allow_backorder;
 
-  // Purchasability
+  // Purchasability: must have a price, a variant id, not out of stock, and not RX-gated
   const isPurchasable =
+    !!selectedVariant?.id &&
     selectedVariant?.price != null &&
     !outOfStock &&
     !rxRequired;
@@ -202,7 +207,12 @@ export default function PdpClient({ product }: Props) {
 
   // Cart actions
   async function onAddTracked() {
-    if (!selectedVariant || !isPurchasable) return;
+    if (!selectedVariant || !isPurchasable) {
+      if (rxRequired) {
+        toast({ title: "Prescription required", description: "Please upload your prescription to proceed.", variant: "destructive" });
+      }
+      return;
+    }
     try {
       await add(selectedVariant.id!, Math.max(1, qty));
       track("add_to_cart", {
@@ -238,6 +248,7 @@ export default function PdpClient({ product }: Props) {
   }
 
   async function onNotifySubmit(payload: { email: string; phone?: string }) {
+    // TODO: POST this to your notify-me endpoint
     console.log("Notify request", { productId: product.id, variantId: selectedVariant?.id, ...payload });
     toast({ title: "We'll notify you", description: "You’ll get an alert when it’s back in stock." });
   }
@@ -319,9 +330,9 @@ export default function PdpClient({ product }: Props) {
           setQty={setQty}
           loading={busy}
           onAdd={onAddTracked}
-          onBuyNow={isPurchasable ? () => {} : undefined}
+          onBuyNow={isPurchasable ? () => {} : undefined} // TODO: add real buy-now flow
           baseSubtotalMajor={cartSubtotalMajor}
-          membershipPriceMajor={priceMajor * 0.9}
+          membershipPriceMajor={priceMajor > 0 ? Math.max(0, Math.round(priceMajor * 0.9 * 100) / 100) : 0}
           etaText="Instant delivery in 2–4h"
           codText="Cash on delivery available"
           returnText="Hassle-free 7-day returns"

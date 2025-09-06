@@ -56,7 +56,7 @@ export default async function ProductJsonLd({ product }: Props) {
     offers = {
       "@type": "Offer",
       priceCurrency: String(v.currency_code).toUpperCase(),
-      price: (Number(v.price) / 100).toFixed(2),
+      price: (Number(v.price)).toFixed(2),
       availability: availabilityFor(v),
       url: productUrl,
       itemCondition: "https://schema.org/NewCondition",
@@ -65,7 +65,7 @@ export default async function ProductJsonLd({ product }: Props) {
     };
   } else if (priced.length > 1) {
     const currency = String(priced[0].currency_code).toUpperCase();
-    const pricesMajor = priced.map((v) => Number(v.price) / 100);
+    const pricesMajor = priced.map((v) => Number(v.price));
     const low = Math.min(...pricesMajor);
     const high = Math.max(...pricesMajor);
 
@@ -78,7 +78,7 @@ export default async function ProductJsonLd({ product }: Props) {
       offers: priced.slice(0, 20).map((v) => ({
         "@type": "Offer",
         priceCurrency: String(v.currency_code).toUpperCase(),
-        price: (Number(v.price) / 100).toFixed(2),
+        price: (Number(v.price)).toFixed(2),
         availability: availabilityFor(v),
         url: productUrl,
         itemCondition: "https://schema.org/NewCondition",
