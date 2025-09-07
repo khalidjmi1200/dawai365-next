@@ -1,4 +1,3 @@
-// src/lib/mappers.ts
 import type {
   UIProduct,
   UIComposition,
@@ -103,6 +102,9 @@ export function toUIProduct(raw: any): UIProduct {
     storage: pe?.storage ?? null,
     manufacturer: (pe?.manufacturer ?? null) as UIManufacturer | null,
     leaflet_url: pe?.leaflet_url ?? null,
+
+    // ✅ NEW: expose suitable_for as camelCase
+    suitableFor: Array.isArray(pe?.suitable_for) ? pe.suitable_for : [],
 
     categories: raw?.categories ?? null,
   }

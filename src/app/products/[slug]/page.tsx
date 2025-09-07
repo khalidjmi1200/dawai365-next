@@ -11,7 +11,7 @@ import BreadcrumbJsonLd from "./BreadcrumbJsonLd";
 import RelatedProductsLazy from "@/components/products/RelatedProductsLazy";
 import RecentlyViewed from "@/components/products/RecentlyViewed";
 
-export const runtime = "nodejs";          // ✅ ensure Node on Vercel
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const dynamicParams = true;
 
@@ -37,15 +37,29 @@ export default async function ProductPage({ params }: PageProps) {
 
   const regionId = await getDefaultRegionId().catch(() => null);
 
-  // Try with region for pricing, then fallback without region.
+  // Fetch (prefer region for pricing)
   let product = await fetchProductBySlug(slug, regionId);
   if (!product) product = await fetchProductBySlug(slug, null);
+  if (!product) return notFound();
 
-  if (!product) {
-    // TEMP: helpful while verifying in prod
-    console.error("PDP notFound", { slug, regionId });
-    return notFound();
-  }
+  // Derive specs purely from product data (no hard-coded text)
+  const packSize = (product.options?.find((o: any) => o.title === "Pack Size")?.values || []).join(" / ") || undefined;
+  const strength = Array.isArray(product.composition)
+    ? product.composition.map((c: any) => c?.strength).filter(Boolean).join(" / ") || undefined
+    : undefined;
+
+  const specs: Record<string, string | number | null | undefined> = {
+    "Product Name": product.title,
+    Type: product.type ?? undefined,
+    Strength: strength,
+    "Pack Size": packSize,
+    SKU: product.variants?.[0]?.sku ?? undefined,
+    Origin: product.origin_country?.toUpperCase() ?? undefined,
+    "RX Required": product.rx_required === true ? "Yes" : product.rx_required === false ? "No" : undefined,
+  };
+
+  // Remove empty keys
+  Object.keys(specs).forEach((k) => (specs[k] == null || specs[k] === "") && delete specs[k]);
 
   return (
     <section className="container mx-auto px-4 sm:px-6 py-6" style={{ ["--sticky-top" as any]: "96px" }}>
@@ -71,41 +85,19 @@ export default async function ProductPage({ params }: PageProps) {
         <ProductDetailsSection
           className="scroll-mt-24"
           description={product.description}
-          highlights={product.highlights?.length ? product.highlights : [
-            "Fast relief for fever and mild-to-moderate pain",
-            "Gentle on stomach when used as directed",
-            "Standard strength 500 mg tablets",
-            "Trusted OTC analgesic; licensed pharmacy",
-          ]}
-          benefits={[
-            "Reduces fever and relieves headache, toothache, and muscle aches",
-            "Non-drowsy when used as directed",
-            "Suitable for most adults and older children",
-          ]}
-          suitableFor={[
-            "Fever and mild-to-moderate pain",
-            "Adults and children as directed by a physician",
-            "Those who cannot take NSAIDs (as advised by a doctor)",
-          ]}
-          directions={product.directions ?? "Use exactly as directed on the label or by your doctor. Do not exceed the recommended dose."}
-          composition={product.composition?.length ? product.composition : [{ api: "Paracetamol (Acetaminophen)", strength: "500 mg" }]}
-          warnings={product.warnings?.length ? product.warnings : [
-            "Do not exceed 4,000 mg of paracetamol in 24 hours across all sources.",
-            "Consult a doctor if you have liver disease or drink alcohol regularly.",
-            "Keep out of reach of children.",
-          ]}
-          sideEffects={product.side_effects?.length ? product.side_effects : ["Rare: skin rash or allergic reaction. Stop use and seek medical advice if reactions occur."]}
-          interactions={product.interactions?.length ? product.interactions : ["Talk to your doctor if you take blood thinners (e.g., warfarin) or other paracetamol-containing medicines."]}
-          storage={product.storage ?? "Store below 25°C in a dry place. Keep the blister in the outer carton to protect from light."}
-          specs={{
-            "Product Name": product.title,
-            Type: product.type ?? "Tablet",
-            Strength: "500 mg",
-            "Pack Size": (product.options?.find((o: any) => o.title === "Pack Size")?.values || []).join(" / "),
-            SKU: product.variants?.[0]?.sku,
-            Origin: product.origin_country?.toUpperCase(),
-            "RX Required": product.rx_required === true ? "Yes" : "No",
-          }}
+          highlights={product.highlights}
+          benefits={product.benefits}             // alias of highlights from service
+          suitableFor={product.suitableFor}
+          directions={product.directions}
+          composition={product.composition}
+          warnings={product.warnings}
+          sideEffects={product.sideEffects}
+          interactions={product.interactions}
+          storage={product.storage}
+          specs={Object.keys(specs).length ? specs : undefined}
+          // Optionally wire these if you persist them in extras
+          leafletUrl={product.leaflet_url}
+          manufacturer={product.manufacturer}
           disclaimer={null}
         />
       </div>

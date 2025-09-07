@@ -1,21 +1,26 @@
-// src/app/components/products/DetailsTabs.tsx
 "use client";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Props = {
   description?: string | null;
-  benefits?: string[];
+  benefits?: string[]; // from product_extra.highlights
   suitableFor?: string[];
-  directions?: string | null;
+  directions?: string[] | string | null;   // allow array or string
   composition?: { api: string; strength?: string | null }[];
-  warnings?: string[];
-  sideEffects?: string[];
-  interactions?: string[];
+  warnings?: string[] | string | null;     // allow array or string
+  sideEffects?: string[] | string | null;  // allow array or string
+  interactions?: string[] | string | null; // allow array or string
   storage?: string | null;
   className?: string;
   /** Make the tabs row stick while scrolling long content (desktop-friendly) */
   stickyHeader?: boolean;
 };
+
+function toList(v?: string[] | string | null): string[] {
+  if (!v) return [];
+  return Array.isArray(v) ? v : [v];
+}
 
 function SectionList({ items }: { items?: string[] }) {
   if (!items?.length) return null;
@@ -55,23 +60,29 @@ export default function DetailsTabs({
   className,
   stickyHeader = true,
 }: Props) {
+  // Coerce any string-or-array props into arrays
+  const dirList  = toList(directions);
+  const warnList = toList(warnings);
+  const seList   = toList(sideEffects);
+  const intList  = toList(interactions);
+
   const has = {
     overview: !!(description && description.trim()),
     benefits: !!benefits?.length,
     suitable: !!suitableFor?.length,
-    directions: !!(directions && directions.trim()),
+    directions: dirList.length > 0,
     composition: !!composition?.length,
-    warnings: !!warnings?.length,
-    sideEffects: !!sideEffects?.length,
-    interactions: !!interactions?.length,
-    storage: !!(storage && storage.trim()),
+    warnings: warnList.length > 0,
+    sideEffects: seList.length > 0,
+    interactions: intList.length > 0,
+    storage: !!(storage && (storage as any).trim?.()),
   };
 
   if (!Object.values(has).some(Boolean)) return null;
 
   return (
     <div className={className}>
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs defaultValue={has.overview ? "overview" : (has.directions ? "directions" : "composition")} className="w-full">
         {/* Tabs row — compact, left-aligned; optionally sticky */}
         {stickyHeader ? (
           <div className="sticky top-[calc(var(--sticky-top,96px)+8px)] z-10 rounded-xl border border-slate-200 bg-white/80 p-1 backdrop-blur supports-[backdrop-filter]:bg-white/60">
@@ -127,7 +138,7 @@ export default function DetailsTabs({
         {has.directions && (
           <TabsContent value="directions" className="mt-4">
             <h3 className="text-sm font-semibold mb-1.5">How to use</h3>
-            <p className="text-[13px] leading-6 text-slate-700 whitespace-pre-line">{directions}</p>
+            <SectionList items={dirList} />
           </TabsContent>
         )}
 
@@ -145,21 +156,21 @@ export default function DetailsTabs({
         {has.warnings && (
           <TabsContent value="warnings" className="mt-4">
             <h3 className="text-sm font-semibold mb-1.5">Warnings & Precautions</h3>
-            <SectionList items={warnings} />
+            <SectionList items={warnList} />
           </TabsContent>
         )}
 
         {has.sideEffects && (
           <TabsContent value="sideEffects" className="mt-4">
             <h3 className="text-sm font-semibold mb-1.5">Possible Side Effects</h3>
-            <SectionList items={sideEffects} />
+            <SectionList items={seList} />
           </TabsContent>
         )}
 
         {has.interactions && (
           <TabsContent value="interactions" className="mt-4">
             <h3 className="text-sm font-semibold mb-1.5">Drug Interactions</h3>
-            <SectionList items={interactions} />
+            <SectionList items={intList} />
           </TabsContent>
         )}
 

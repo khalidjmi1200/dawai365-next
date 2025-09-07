@@ -1,10 +1,9 @@
-// src/app/lib/product-service.ts
 import { storeApi, errMsg } from "./medusa-core";
 import { fixMediaUrl } from "@/lib/media";
 
 /** Fields for PDP/detail requests */
 const PDP_FIELDS =
-  "*variants.calculated_price,images.url,thumbnail,title,subtitle,description,options.*,variants.*,collection,tags,origin_country,rx_required,rating,directions,composition,warnings,side_effects,interactions,storage,type";
+  "*variants.calculated_price,images.url,thumbnail,title,subtitle,description,options.*,variants.*,collection,tags,origin_country,type,+product_extra.*";
 
 /** Fields for list/search cards */
 const LIST_FIELDS =
@@ -51,23 +50,17 @@ export async function fetchProductByHandle(handle: string, region_id?: string | 
 
 /**
  * Smart fetch for PDP routes that accept either a handle or a product id.
- * - If slug looks like "prod_...", treat as id
- * - else treat as handle
- * - final fallback: fuzzy search by q= and exact match handle
  */
 export async function fetchProductBySlug(slug: string, region_id?: string | null) {
   const s = decodeURIComponent(slug).trim();
 
-  // If it looks like a Medusa product id, fetch directly by id
   if (/^prod_[0-9A-Za-z]+/.test(s)) {
     return fetchProductById(s, region_id);
   }
 
-  // Otherwise, treat as handle
   const byHandle = await fetchProductByHandle(s, region_id);
   if (byHandle) return byHandle;
 
-  // Last resort: fuzzy search (helps if handle casing differs)
   try {
     const { data } = await storeApi.get("/products", {
       params: { q: s, limit: 5, fields: PDP_FIELDS + ",id,handle" },
@@ -113,10 +106,33 @@ export async function searchProducts(q: string, limit = 5) {
 
 function normalizeProduct(p: any) {
   if (!p) return p;
+
+  // media normalization
   p.thumbnail = fixMediaUrl(p.thumbnail);
   if (Array.isArray(p.images)) {
     p.images = p.images.map((img: any) => ({ ...img, url: fixMediaUrl(img?.url) }));
   }
+
+  // map product_extra -> UI props (camelCase on the app side)
+  const x = p.product_extra || {};
+
+  const highlights   = Array.isArray(x.highlights)    ? x.highlights    : [];
+  const directions   = Array.isArray(x.directions)    ? x.directions    : (x.directions ? [x.directions] : []);
+  const warnings     = Array.isArray(x.warnings)      ? x.warnings      : (x.warnings   ? [x.warnings]   : []);
+  const sideEffects  = Array.isArray(x.side_effects)  ? x.side_effects  : (x.side_effects ? [x.side_effects] : []);
+  const interactions = Array.isArray(x.interactions)  ? x.interactions  : (x.interactions ? [x.interactions] : []);
+  const composition  = Array.isArray(x.composition)   ? x.composition   : [];
+  const suitableFor  = Array.isArray(x.suitable_for)  ? x.suitable_for  : (x.suitable_for ? [x.suitable_for] : []);
+
+  p.benefits     = highlights;        // alias for UI
+  p.directions   = directions;
+  p.composition  = composition;
+  p.warnings     = warnings;
+  p.sideEffects  = sideEffects;
+  p.interactions = interactions;
+  p.suitableFor  = suitableFor;
+  p.storage      = typeof x.storage === "string" ? x.storage : null;
+
   return p;
 }
 

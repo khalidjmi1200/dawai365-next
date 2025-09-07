@@ -8,53 +8,55 @@ import LegalDisclaimer from "@/components/products/LegalDisclaimer";
 import LeafletManufacturerRow from "@/components/products/LeafletManufacturerRow";
 
 type Composition = { api: string; strength?: string | null };
-
-type Manufacturer = {
-  name?: string | null;
-  license?: string | null;
-  address?: string | null;
-};
+type Manufacturer = { name?: string | null; license?: string | null; address?: string | null };
 
 type Props = {
-  description?: string | null;
-  highlights?: string[];
-
-  benefits?: string[];
-  suitableFor?: string[];
-  directions?: string | null;
-  composition?: Composition[];
-  warnings?: string[];
-  sideEffects?: string[];
-  interactions?: string[];
-  storage?: string | null;
-
-  specs?: Record<string, string | number | null | undefined>;
-  disclaimer?: string | null;
   className?: string;
 
-  /** NEW: trust/compliance row inputs */
+  // Content from API
+  description?: string | null;
+
+  // Top “Highlights” card (array of short bullets)
+  highlights?: string[];
+
+  // Tabs data
+  benefits?: string[];                    // alias of highlights (if you want separate)
+  suitableFor?: string[];                 // preferred camelCase (from product-service)
+  directions?: string[] | string | null;  // allow array or string
+  composition?: Composition[];
+  warnings?: string[] | string | null;
+  sideEffects?: string[] | string | null;
+  interactions?: string[] | string | null;
+  storage?: string | null;
+
+  // Specs table + footer
+  specs?: Record<string, string | number | null | undefined>;
+  disclaimer?: string | null;
+
+  // Trust/compliance row
   leafletUrl?: string | null;
   manufacturer?: Manufacturer | null;
 };
 
-export default function ProductDetailsSection(props: Props) {
-  const {
-    description,
-    highlights,
-    benefits,
-    suitableFor,
-    directions,
-    composition,
-    warnings,
-    sideEffects,
-    interactions,
-    storage,
-    specs,
-    disclaimer,
-    className,
-    leafletUrl,
-    manufacturer,
-  } = props;
+export default function ProductDetailsSection({
+  className,
+  description,
+  highlights,
+  benefits,
+  suitableFor,
+  directions,
+  composition,
+  warnings,
+  sideEffects,
+  interactions,
+  storage,
+  specs,
+  disclaimer,
+  leafletUrl,
+  manufacturer,
+}: Props) {
+  // Prefer explicit benefits if provided; else reuse highlights
+  const effectiveBenefits = (benefits && benefits.length ? benefits : highlights) ?? [];
 
   return (
     <section className={["space-y-6", className].join(" ")}>
@@ -75,7 +77,7 @@ export default function ProductDetailsSection(props: Props) {
       <div className="rounded-2xl border bg-white p-5 sm:p-6 shadow-sm">
         <DetailsTabs
           description={description}
-          benefits={benefits}
+          benefits={effectiveBenefits}
           suitableFor={suitableFor}
           directions={directions}
           composition={composition}

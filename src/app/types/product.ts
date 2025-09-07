@@ -37,6 +37,7 @@ export type UIProduct = {
   interactions: string[];
   side_effects: string[];
   storage: string | null;
+  suitableFor: string[];   // ✅ add this
   manufacturer: UIManufacturer | null;
   leaflet_url: string | null;
 
