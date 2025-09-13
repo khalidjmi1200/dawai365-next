@@ -53,7 +53,7 @@ cat > "$APP/components/layout/Home/FaqBlock.tsx" <<'TSX'
 "use client";
 
 import { useState } from "react";
-import { FAQ_ITEMS } from "@/app/content/faq";
+import { FAQ_ITEMS } from "@/content/faq";
 
 export default function FaqBlock() {
   const [open, setOpen] = useState<number | null>(0);
@@ -114,7 +114,7 @@ for item in "${PAGES[@]}"; do
   if [[ "$PATH_PART" == "faq" ]]; then
     cat > "$FILE" <<TSX
 import type { Metadata } from "next";
-import { FAQ_ITEMS } from "@/app/content/faq";
+import { FAQ_ITEMS } from "@/content/faq";
 
 export const metadata: Metadata = { title: "${TITLE_PART}" };
 
@@ -141,7 +141,7 @@ TSX
   else
     cat > "$FILE" <<TSX
 import type { Metadata } from "next";
-import SimplePage from "@/app/components/common/SimplePage";
+import SimplePage from "@/components/common/SimplePage";
 
 export const metadata: Metadata = { title: "${TITLE_PART}" };
 
