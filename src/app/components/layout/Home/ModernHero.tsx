@@ -44,11 +44,11 @@ export default function ModernHero() {
             </div>
 
             {/* Decorative panel (safe for CLS) */}
-            <div className="relative hidden md:block">
+            {/* <div className="relative hidden md:block">
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="h-64 w-64 rounded-3xl bg-white/70 backdrop-blur-sm shadow-2xl" />
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

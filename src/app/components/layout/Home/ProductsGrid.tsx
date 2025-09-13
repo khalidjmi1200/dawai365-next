@@ -8,7 +8,7 @@ export default function ProductsGrid({ title }: { title: string }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
+        {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="rounded-2xl border border-slate-200 bg-white p-3">
             <div className="aspect-[4/3] rounded-xl bg-slate-100" />
             <div className="mt-2 h-3 w-5/6 rounded bg-slate-100" />

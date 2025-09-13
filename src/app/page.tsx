@@ -19,11 +19,10 @@ export default function Home() {
   return (
     <main className="pb-12 space-y-8 md:space-y-10">
       <ModernHero />
-      <PromoGrid />
-      <TrustStrip />
-      <section className="container mx-auto px-4 sm:px-6">
+      {/* <PromoGrid /> */}
+      {/* <section className="container mx-auto px-4 sm:px-6">
         <CategoryShortcuts />
-      </section>
+      </section> */}
       <DealsRail title="Today’s Deals" />
       <section className="container mx-auto px-4 sm:px-6 space-y-12">
         <ProductsGrid title="Best Sellers" />
@@ -32,6 +31,8 @@ export default function Home() {
         <BlogTeasers />
         <NewsletterCta />
       </section>
+      <TrustStrip />
+
       <HowItWorks />
       <AppInstallOrLoyalty />
       <FaqBlock />

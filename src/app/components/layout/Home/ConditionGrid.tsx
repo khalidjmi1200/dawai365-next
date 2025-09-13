@@ -1,7 +1,6 @@
 // src/app/components/home/ConditionGrid.tsx
 const items = [
   "Cold & Flu", "Pain Relief", "Allergy", "Diabetes Care",
-  "Digestive Health", "Skin & Wound", "Eye & Ear", "Sexual Wellness",
 ];
 
 export default function ConditionGrid({ title }: { title: string }) {
