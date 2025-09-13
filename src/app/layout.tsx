@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Footer />
                   <Toaster />
                 </div>
-                <CartSheet />
+                {/* <CartSheet /> */}
               </CategoriesProvider>
               <AuthModal />
               <AuthModalAutoOpen />
