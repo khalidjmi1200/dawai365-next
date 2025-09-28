@@ -10,9 +10,8 @@ export default function AppInstallOrLoyalty() {
             <p className="text-sm text-slate-700 mt-1">Exclusive deals • Faster checkout • Order tracking</p>
           </div>
           <div className="flex items-center gap-3">
-            {/* Replace these with real badges in /public */}
-            <Image src="/badges/appstore.png" alt="App Store" width={140} height={42} />
-            <Image src="/badges/googleplay.png" alt="Google Play" width={140} height={42} />
+            <Image src="/app-store-badge.png" alt="Download on App Store" width={140} height={42} className="hover:opacity-80 transition-opacity" />
+            <Image src="/google-play-badge.png" alt="Get it on Google Play" width={140} height={42} className="hover:opacity-80 transition-opacity" />
           </div>
         </div>
       </div>

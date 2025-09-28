@@ -20,9 +20,9 @@ export default function Home() {
     <main className="pb-12 space-y-8 md:space-y-10">
       <ModernHero />
       {/* <PromoGrid /> */}
-      {/* <section className="container mx-auto px-4 sm:px-6">
+      <section className="container mx-auto px-4 sm:px-6">
         <CategoryShortcuts />
-      </section> */}
+      </section>
       <DealsRail title="Today’s Deals" />
       <section className="container mx-auto px-4 sm:px-6 space-y-12">
         <ProductsGrid title="Best Sellers" />
@@ -37,14 +37,19 @@ export default function Home() {
       <AppInstallOrLoyalty />
       <FaqBlock />
       <section className="container mx-auto px-4 sm:px-6">
-        <div className="prose max-w-none">
-          <h2 className="text-lg md:text-xl font-bold">About our pharmacy</h2>
-          <p className="text-slate-700">
-            We source medicines from authorized distributors and maintain strict storage standards to ensure quality.
-          </p>
-          <p className="text-slate-700">
-            Consult your physician before use. Read labels carefully. In case of emergency, contact local medical services.
-          </p>
+        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-lg md:text-xl font-bold mb-4">About Dawai365</h2>
+          <div className="space-y-3 text-slate-700">
+            <p>
+              We are a licensed online pharmacy committed to providing genuine medicines with fast, reliable delivery across India.
+            </p>
+            <p>
+              All medicines are sourced from authorized distributors and stored under strict quality standards to ensure safety and efficacy.
+            </p>
+            <p className="text-sm text-slate-600 border-t pt-3 mt-4">
+              <strong>Disclaimer:</strong> Consult your physician before use. Read labels carefully. In case of emergency, contact local medical services immediately.
+            </p>
+          </div>
         </div>
       </section>
     </main>
