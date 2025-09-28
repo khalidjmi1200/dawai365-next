@@ -8,6 +8,7 @@ type Brand = {
   manufacturer: string;
   slug: string;
   product_count: number;
+  logo_url?: string;
 };
 
 export default function BrandsStrip() {
@@ -44,9 +45,17 @@ export default function BrandsStrip() {
               href={`/brands/${brand.slug}`}
               className="shrink-0 h-14 w-28 rounded-xl border border-slate-200 bg-white p-2 hover:bg-slate-50 transition-colors flex items-center justify-center"
             >
-              <div className="text-xs font-semibold text-slate-700 text-center leading-tight">
-                {brand.manufacturer}
-              </div>
+              {brand.logo_url ? (
+                <img
+                  src={brand.logo_url}
+                  alt={brand.name}
+                  className="max-w-full max-h-full object-contain"
+                />
+              ) : (
+                <div className="text-xs font-semibold text-slate-700 text-center leading-tight">
+                  {brand.manufacturer}
+                </div>
+              )}
             </Link>
           ))
         )}

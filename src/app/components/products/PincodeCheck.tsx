@@ -111,7 +111,10 @@ export default function PincodeCheck({
     const etaFromDistance = etaByDistance(chosen?.distance_km ?? null);
     if (result.ok) {
       const chosenName = chosen?.name ?? office ?? "selected area";
-      return `Delivering to ${chosenName} — ETA ${etaFromDistance ?? result.etaText ?? "—"}`;
+      // Sanitize user input to prevent XSS
+      const sanitizedName = chosenName.replace(/[<>"'&]/g, '');
+      const sanitizedEta = (etaFromDistance ?? result.etaText ?? "—").replace(/[<>"'&]/g, '');
+      return `Delivering to ${sanitizedName} — ETA ${sanitizedEta}`;
     }
     const reason = result.message || reasonLabel(result.details?.reason_code);
     return reason ?? "Not deliverable";

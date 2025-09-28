@@ -9,7 +9,7 @@ export default function OfferChips({ offers }: { offers: Offer[] }) {
     <div className="flex flex-wrap gap-2">
       {offers.map((o, i) => (
         <span
-          key={i}
+          key={`${o.label}-${o.hint || i}`}
           className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"
           title={o.hint || o.label}
         >

@@ -12,7 +12,8 @@ import Stars from "@/components/ui/Stars";
 import OptionPills from "@/components/products/OptionPills";
 import OfferChips, { defaultOffers } from "@/components/products/OfferChips";
 import PincodeCheck from "@/components/products/PincodeCheck";
-import FbtMini from "@/components/products/FbtMini";
+import FbtReal from "@/components/products/FbtReal";
+import PrescriptionUpload from "@/components/products/PrescriptionUpload";
 import BuyBox from "@/components/products/BuyBox";
 import StickyCtaBar from "@/components/products/StickyCtaBar";
 import NotifyMeDialog from "@/components/products/NotifyMeDialog";
@@ -240,16 +241,28 @@ export default function PdpClient({ product }: Props) {
     }
   }
 
+  const [showUpload, setShowUpload] = useState(false);
+
   function onUploadRx() {
     toast({
-      title: "Upload prescription",
-      description: "Open your prescription upload flow here.",
+      title: "Coming Soon",
+      description: "Prescription upload feature will be available soon.",
     });
+  }
+
+  function handleUploadComplete(fileUrl: string) {
+    toast({
+      title: "Prescription uploaded",
+      description: "Your prescription is being reviewed by our pharmacist.",
+    });
+    setShowUpload(false);
   }
 
   async function onNotifySubmit(payload: { email: string; phone?: string }) {
     // TODO: POST this to your notify-me endpoint
-    console.log("Notify request", { productId: product.id, variantId: selectedVariant?.id, ...payload });
+    if (process.env.NODE_ENV === 'development') {
+      console.log("Notify request", { productId: product.id, variantId: selectedVariant?.id, email: '[REDACTED]', phone: '[REDACTED]' });
+    }
     toast({ title: "We'll notify you", description: "You’ll get an alert when it’s back in stock." });
   }
 
@@ -332,7 +345,7 @@ export default function PdpClient({ product }: Props) {
           onAdd={onAddTracked}
           onBuyNow={isPurchasable ? () => {} : undefined} // TODO: add real buy-now flow
           baseSubtotalMajor={cartSubtotalMajor}
-          membershipPriceMajor={priceMajor > 0 ? Math.max(0, Math.round(priceMajor * 0.9 * 100)) : 0}
+          membershipPriceMajor={priceMajor > 0 ? Math.max(0, Math.round(priceMajor * 0.9)) : 0}
           etaText="Instant delivery in 2–4h"
           codText="Cash on delivery available"
           returnText="Hassle-free 7-day returns"
@@ -359,18 +372,14 @@ export default function PdpClient({ product }: Props) {
       </div>
 
       {/* FBT */}
-      <FbtMini
+      <FbtReal
         base={{
-          id: selectedVariant?.id || uiVariants?.[0]?.id || product.id,
+          id: product.id,
           title: product.title,
           priceMajor,
           currency,
           image: heroImage,
         }}
-        extras={[
-          { id: "thermo-001", title: "Digital Thermometer", priceMajor: 249, currency, image: "/placeholder.svg", checked: true },
-          { id: "vitc-500", title: "Vitamin C 500mg", priceMajor: 199, currency, image: "/placeholder.svg" },
-        ]}
         onAddBundle={onAddBundle}
       />
 
@@ -385,6 +394,8 @@ export default function PdpClient({ product }: Props) {
         onAdd={onAddTracked}
         onBuyNow={isPurchasable ? () => {} : undefined}
       />
+
+
     </div>
   );
 }

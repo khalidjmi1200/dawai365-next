@@ -59,6 +59,16 @@ async function getBaseUrl() {
   const h = await headers();
   const proto = h.get("x-forwarded-proto") ?? "http";
   const host = h.get("x-forwarded-host") ?? h.get("host");
+  
+  // Validate protocol and host to prevent SSRF
+  if (!['http', 'https'].includes(proto)) {
+    throw new Error('Invalid protocol');
+  }
+  
+  if (!host || !/^[a-zA-Z0-9.-]+(?::[0-9]+)?$/.test(host)) {
+    throw new Error('Invalid host');
+  }
+  
   return `${proto}://${host}`;
 }
 
